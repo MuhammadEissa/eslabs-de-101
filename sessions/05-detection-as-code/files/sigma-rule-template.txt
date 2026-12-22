@@ -1,0 +1,47 @@
+# DE 101 Session 05 lab: Sigma rule template (Sigma specification v2.1.0).
+# Copy this file, replace every <...> placeholder, and delete the lines you do not need.
+# Indent with 4 spaces, never tabs. Put text values in single quotes, for example '\mstsc.exe'.
+# Numbers, such as event numbers and logon types, take no quotes.
+#
+# Field names: use the column names of the course files exactly as they are written in the header row,
+# for example TargetUserName, IpAddress, LogonType, ServiceFileName, Image, CommandLine, ParentImage, User.
+# Use EventID for the Windows event number; it corresponds to the windows_event_code column.
+#
+# logsource: for the Security file (events 4624, 4625, 4697) write product: windows and service: security.
+# For Sysmon event 1 in the Sysmon file write category: process_creation and product: windows, and no EventID.
+#
+# Values match case-insensitively by default. Modifiers: |startswith, |endswith, |contains, |all,
+# |re (case-sensitive unless written |re|i; only . ^ $ * + ? {n,m} [ ] | ( ) are allowed in it).
+# Condition words: and, or, not, brackets, 1 of selection*, all of selection*.
+#
+# id: a new random version 4 UUID from any UUID generator you are allowed to use. If you have none,
+# write id: TO-BE-ASSIGNED and say so in your submission.
+# tags: one tactic and at least one technique, in lower case, for example attack.credential-access and attack.t1110.003.
+# level: one of informational, low, medium, high, critical. status: experimental for a new rule.
+# Anything your rule cannot express, or anything a converter might change, goes in the description.
+# A correlation rule: the meta fields (status, description, author, date, tags, falsepositives, level) go on the
+# correlation rule; its base rules carry title, id or name, logsource and detection only.
+title: <what the rule detects, in a few words>
+id: <a new random version 4 UUID>
+status: experimental
+description: <one to three sentences on what it detects, and anything it cannot express or that needs checking after conversion>
+references:
+    - <a link to a source you relied on, or delete these two lines>
+author: <your name>
+date: <YYYY-MM-DD>
+tags:
+    - attack.<tactic in lower case with hyphens>
+    - attack.<technique id in lower case>
+logsource:
+    product: windows
+    service: <security; for Sysmon event 1 replace this line with category process_creation>
+detection:
+    selection:
+        EventID: <event number, or delete this line for Sysmon event 1>
+        <FieldName>|<modifier>: '<value>'
+    filter_<name>:
+        <FieldName>|<modifier>: '<value>'
+    condition: selection and not filter_<name>
+falsepositives:
+    - <legitimate activity that could still match>
+level: <informational, low, medium, high or critical>

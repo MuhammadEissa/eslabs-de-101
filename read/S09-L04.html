@@ -1,0 +1,440 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S09-L04 — Machine learning or a simple baseline? | DE 101</title><meta name="description" content="Session 09: Correlation, Risk and Anomaly Detection"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/09-correlation-risk-and-anomaly-detection/S09-L04-machine-learning-or-a-simple-baseline.md">View on GitHub</a></div></div><main><p class="ses">Session 09: Correlation, Risk and Anomaly Detection</p><h1>S09-L04 — Machine learning or a simple baseline?</h1><h2 id="overview">Overview</h2>
+<p>Many security products now say that they use machine learning, and
+many managers ask why the SOC does not. This lesson gives you a way to
+answer. It explains what a learned model does that a baseline does not,
+where that helps, where it costs more than it gives, and what evidence
+you should ask for before you let either of them decide what an analyst
+sees.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S09-O4</strong> Say when machine learning helps and
+when a simple baseline is better, and what each needs to be trusted</li>
+</ul>
+<h2 id="1-what-the-words-mean">1. What the words mean</h2>
+<p>In the detections of this course, a person wrote the logic. Even in
+the baseline of Lesson S09-L03, a person decided to count downloads per
+day, to use the median, and to multiply by six. Only the two numbers for
+each user came from data.</p>
+<p><strong>Machine learning (ML)</strong> means that more of the logic
+itself comes from data. A program is given many examples and works out a
+<strong>model</strong>: a set of calculations that turns the fields of a
+new event into an answer, such as a score between 0 and 1. A person
+still chooses the data, the fields and the kind of model. But nobody
+wrote the rule, and often nobody can read it.</p>
+<p>Two kinds matter in security work.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Kind</th>
+<th>Learns from</th>
+<th>Typical question</th>
+<th>Security example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Supervised learning</strong></td>
+<td>Examples that people have already labelled, such as "phishing" and
+"not phishing"</td>
+<td>Which group does this new item belong to?</td>
+<td>Classifying emails, files or web addresses</td>
+</tr>
+<tr class="even">
+<td><strong>Unsupervised learning</strong></td>
+<td>Examples without labels</td>
+<td>Which items are unlike the rest?</td>
+<td>Unusual behaviour of users and hosts</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>User and entity behaviour analytics (UEBA)</strong> is the
+name for products that build a profile of each user and host and report
+departures from it. Microsoft's documentation says that UEBA in Sentinel
+"uses machine learning to build dynamic behavioral profiles for users,
+hosts, IP addresses, applications, and other entities". Notice how close
+that is to the last lesson: a baseline per entity, compared with the
+entity's own past and with its peers. The product does it for many
+behaviours at once, and works out the peer groups itself.</p>
+<p>So the choice is not between two different worlds. It is a line with
+a fixed threshold at one end, a baseline in the middle and a learned
+model at the other end. As you move along it, the logic can fit more
+complicated patterns, and it becomes harder to explain, to test and to
+repair.</p>
+<p>Some tools sit between the named points. Splunk has a command,
+<code>anomalydetection</code>, that "identifies anomalous events by
+computing a probability for each event and then detecting unusually
+small probabilities". It builds that probability from how often each
+field value occurs. No attack was ever shown to it. It knows "rare", and
+nothing else.</p>
+<h2 id="2-when-a-simple-baseline-is-better">2. When a simple baseline is
+better</h2>
+<p>Start here, because it is the more common case. Choose the simple
+method when one or more of these is true.</p>
+<ul>
+<li><strong>You can name the behaviour in one sentence.</strong> "This
+account downloaded far more than it usually does." If one number and one
+comparison describe what you are looking for, a model adds cost without
+adding sight.</li>
+<li><strong>An exact rule exists.</strong> Somebody added a user to the
+domain administrators group. There is nothing to learn: list the groups
+that matter and alert on every change.</li>
+<li><strong>You must explain each alert.</strong> An analyst will
+telephone a colleague, or a manager will receive a report about a member
+of staff. "The limit was 31 and this was 164" can be checked by anybody.
+"The model gave 0.93" cannot.</li>
+<li><strong>You have little history.</strong> A model that watches forty
+features needs far more examples than a median does.</li>
+<li><strong>The environment changes often.</strong> After a move to a
+new system, a baseline can be rebuilt in a morning. A model has to be
+trained and tested again.</li>
+<li><strong>Nobody will own it.</strong> A baseline with a wrong
+constant is a line in a repository. A model that has slowly become wrong
+needs someone with the skill and the time to notice.</li>
+</ul>
+<p>There is another reason, and it is about learning in the ordinary
+sense. Building a simple baseline teaches you your data. You find the
+service account that downloads everything, the department that contains
+two different jobs, the week when the source stopped. Every one of those
+discoveries is needed before a model can work either.</p>
+<p>A good habit: <strong>a model must beat the simple baseline on the
+same data, or you do not need the model.</strong></p>
+<h2 id="3-when-machine-learning-helps">3. When machine learning
+helps</h2>
+<p>ML earns its cost when the pattern is real, but too complicated or
+too large for a person to write down.</p>
+<ul>
+<li><strong>Many weak features, none of them decisive.</strong> Whether
+an email is phishing may depend on the sender's history, the wording,
+the links, the time and the layout together. Nobody can write a rule
+with four hundred conditions and keep it up to date.</li>
+<li><strong>A large supply of labelled examples.</strong> Millions of
+emails and files have been labelled over the years, by analysts, by
+users and by automatic analysis. Supervised learning uses exactly that,
+which is why it suits mail filtering and malware classification.</li>
+<li><strong>Too many entities or combinations to baseline by
+hand.</strong> Which twenty colleagues are most like this one? Which of
+ten thousand service accounts behave alike? Grouping similar things is
+work that suits a computer.</li>
+<li><strong>Ordering, not deciding.</strong> A model that puts 500
+alerts in a sensible order is useful even when it is often wrong,
+because people still look at the list. A model that silently closes
+alerts must be right almost every time.</li>
+</ul>
+<p>Notice who has the data in the second point. A mail provider can see
+attacks on many thousands of customers. Your SOC may have thirty
+confirmed incidents. That is not enough to teach a supervised model
+anything about intrusions in general. It is a good reason to use a
+vendor's trained model for email, and a good reason to be careful with a
+promise that a product will "learn your attacks".</p>
+<h2 id="4-what-each-needs-to-be-trusted">4. What each needs to be
+trusted</h2>
+<p>Trust does not come from the method. It comes from evidence that you,
+or somebody whose evidence you have seen, checked the right things.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Simple baseline</th>
+<th>Learned model</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>What is normal based on?</td>
+<td>Which days, which peers, any known incident inside them</td>
+<td>Which data it was trained on, how old it is, and whether it
+resembles yours</td>
+</tr>
+<tr class="even">
+<td>How long before it works?</td>
+<td>Until there are enough days for the median</td>
+<td>The product's stated learning period, and what it does
+meanwhile</td>
+</tr>
+<tr class="odd">
+<td>Why did it fire?</td>
+<td>The value, the limit and the history</td>
+<td>The features that contributed most, in words an analyst can use</td>
+</tr>
+<tr class="even">
+<td>How was it tested?</td>
+<td>On days outside the baseline, with a known bad case</td>
+<td>On data it was not trained on, from your environment, with known bad
+cases</td>
+</tr>
+<tr class="odd">
+<td>What happens as things change?</td>
+<td>Old days leave the window</td>
+<td><strong>Drift</strong>: when is it retrained, by whom, and who
+compares the results before and after?</td>
+</tr>
+<tr class="even">
+<td>Can someone influence it?</td>
+<td>An attacker inside the history shifts the limit</td>
+<td>The same, on a larger scale: patient activity can teach a model that
+it is normal</td>
+</tr>
+<tr class="odd">
+<td>How will you know it stopped?</td>
+<td>A health check on the source and on the number of tested
+entities</td>
+<td>The same, and a regular test with an example it should catch</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="learning-periods-are-blind-periods">Learning periods are blind
+periods</h3>
+<p>Microsoft documents one honest example. In Microsoft Entra ID
+Protection, the detection "unfamiliar sign-in properties" compares a
+sign-in with the user's history. New users are in a "learning mode" in
+which the detection is turned off while the algorithm learns their
+behaviour. The page gives a minimum duration of five days, and says that
+a user can return to learning mode after a long period of
+inactivity.</p>
+<p>That is a sensible design, and it is also a blind spot with a date on
+it. A new employee in their first week and an old account that wakes up
+after months are both interesting to an attacker. For any product, ask
+the same question: which entities are not being watched today, and can I
+list them?</p>
+<h3 id="rare-events-defeat-accurate-models">Rare events defeat accurate
+models</h3>
+<p>Suppliers often describe a model with one percentage. Here is why
+that number tells you little. The figures are invented.</p>
+<p>A bank has 500,000 logons a day. Ten of them are an attacker's. A
+model correctly reports 9 of the 10, and is wrong about only 1 per cent
+of the ordinary ones. That sounds excellent.</p>
+<ul>
+<li>Attacker logons reported: 9.</li>
+<li>Ordinary logons reported: 1 per cent of 499,990, which is about
+5,000.</li>
+<li>Precision: 9 out of about 5,009, or <strong>0.18 per
+cent</strong>.</li>
+</ul>
+<p>An analyst would open more than 500 alerts to find one that matters.
+The model is not bad. The attack is rare, and a small share of a very
+large number is still a large number. This is the <strong>base
+rate</strong> problem: how often something really happens decides how
+much an alert about it means. It applies to baselines and rules too, but
+vendors' percentages hide it best.</p>
+<p>So ask for two numbers, in your own environment: <strong>how many
+alerts a day</strong>, and <strong>how many of those were worth an
+analyst's time</strong>.</p>
+<h3 id="an-anomaly-is-a-question">An anomaly is a question</h3>
+<p>Microsoft's own page on anomalies in Sentinel says that they "don't
+necessarily indicate malicious or even suspicious behavior by
+themselves", and that "they are notoriously noisy." Unusual is not the
+same as harmful, and harmful is not always unusual: an attacker who uses
+a stolen account slowly, during working hours, may look completely
+normal.</p>
+<p>This is where the lesson meets the rest of the session. An anomaly
+makes a poor alert and a useful risk event. Give it a modest score, let
+it accumulate with other signals, and call an analyst when several
+different things point at the same user or host. A sequence can use it
+as well, as one of its steps.</p>
+<h2 id="5-a-decision-you-can-defend">5. A decision you can defend</h2>
+<p>When someone proposes an ML detection, or asks why you have not built
+one, write the answer as a short record. It takes half an hour and it
+prevents years of argument.</p>
+<ol type="1">
+<li><strong>The behaviour</strong>, in one sentence, with its ATT&amp;CK
+technique.</li>
+<li><strong>The simplest thing that could work</strong>, and its result
+on your data: alerts a week, known cases caught, minutes of work.</li>
+<li><strong>What the simple method misses</strong> that matters, with an
+example.</li>
+<li><strong>What the model adds</strong>, measured on the same data and
+the same cases.</li>
+<li><strong>What it needs</strong>: data, history, licence, a person to
+own it.</li>
+<li><strong>How an analyst will act on it</strong>: the reason shown,
+the first question to ask, the runbook.</li>
+<li><strong>How it will be checked</strong>: the regular test, the date
+of review, and what result would make you switch it off.</li>
+</ol>
+<p>If line 3 is empty, stop there. If line 4 cannot be filled in because
+the supplier will not let you test, that is an answer too.</p>
+<p>For the download behaviour of Lesson S09-L03 the first lines might
+read like this. <em>Behaviour:</em> one account collects far more files
+in a day than it normally does (T1530). <em>Simplest method:</em> the
+user's own median and MAD; one flag in 150 user-days, the known odd day
+caught, about a quarter of an hour of work. <em>What it misses that
+matters:</em> slow collection just under the limit, and an account that
+reads unusual <strong>places</strong> without reading more files. That
+third line is a good one, because it names something a model might add:
+which sites a person normally uses, in combination with how much and
+when. Now there is a real question to test, instead of a preference for
+one tool or the other.</p>
+<p>Two traps to avoid while filling it in. Do not compare a tuned model
+with an untuned baseline; give both the same week of care. And do not
+judge either of them only on the alerts it raised. Ask also about the
+known cases that it did not raise, because those are the ones nobody
+will show you.</p>
+<h2 id="case-two-ways-to-watch-patient-records">Case: two ways to watch
+patient records</h2>
+<p>Al Noor Health, the fictional Abu Dhabi hospital group, has a SOC of
+six analysts. You met its detection ANH-DET-007, "Patient record
+snooping", in Lesson S01-L04: it alerts when a staff account opens more
+than 150 patient records in one hour. None of the 61 alerts in the 30
+days that the lesson described was escalated, and it missed the
+behaviour the privacy office cares about. The office's concern began
+with a ward clerk who opened one well-known patient's record nine times
+in three days without a clinical reason.</p>
+<p>Before the rebuild you met in Session 08, detection engineer Huda
+Rahman ran two possible replacements side by side for four weeks on the
+audit log of the patient records application. That log gives the staff
+account, the department, the patient record number and the time.</p>
+<p><strong>Option A, a peer baseline.</strong> For each department, the
+median and MAD of records opened per person per shift, over the previous
+eight weeks, with a floor. It alerts on anyone above the median plus 6 ×
+MAD for their department.</p>
+<p><strong>Option B, a behaviour analytics product.</strong> It builds a
+profile of every member of staff from the same log and gives each person
+a daily score from 0 to 100. It alerts above 80. The supplier's leaflet
+says "99 per cent accurate". It needs 30 days to learn each new member
+of staff.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Four-week result</th>
+<th>Option A</th>
+<th>Option B</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Alerts</td>
+<td>36</td>
+<td>120</td>
+</tr>
+<tr class="even">
+<td>Confirmed by the privacy office as access without a care reason</td>
+<td>4</td>
+<td>6</td>
+</tr>
+<tr class="odd">
+<td>Time per alert, on average</td>
+<td>15 minutes</td>
+<td>15 minutes</td>
+</tr>
+<tr class="even">
+<td>Alerts that show which records or which numbers caused them</td>
+<td>36</td>
+<td>50</td>
+</tr>
+</tbody>
+</table></div>
+<p>Option B's six confirmed cases include all four of Option A's. In the
+second week the emergency department moved to a new shift pattern; 41 of
+Option B's alerts came from that department in the ten days that
+followed. Forty agency nurses joined in week three. The privacy office
+has a rule of its own: a member of staff may be questioned only if the
+hospital can tell them which records they opened and why that was
+noticed.</p>
+<p>Neither option would have reported the ward clerk's nine views of one
+record. That is why the Session 08 rule is an exact rule and not an
+anomaly detection: it alerts when a staff account opens the same
+patient's record five or more times in three days while the patient is
+not on a ward where the staff member works. The option you choose below
+would run beside that rule, not replace it.</p>
+<ol type="1">
+<li>For each option, work out the precision and the analyst time over
+the four weeks. What does the supplier's "99 per cent" tell Huda that
+these figures do not, and what do these figures leave out?</li>
+<li>Which option would you put in front of the analysts now, and what
+would have to be true before you chose the other? Use the shift change,
+the agency nurses and the privacy office's rule in your answer.</li>
+<li>Explain why the Session 08 rule reports the ward clerk when neither
+option does. For the rule and for each option, say what it measures and
+what the clerk's nine views look like to it. Then say what the option
+you chose in question 2 would add beside that rule.</li>
+</ol>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>Your organisation wants to be told whenever anyone is added to one
+of six powerful groups in its directory. A colleague proposes training a
+model on two years of group changes. What do you recommend, and
+why?</li>
+</ol>
+<p>Answer: A plain rule on the event for a member added, limited to the
+six groups. The behaviour is exactly defined, rare, and every case
+deserves a look, so there is nothing for a model to learn. A model could
+also decide that a group change made at a usual time by a usual
+administrator is normal.</p>
+<ol start="2" type="1">
+<li>A supplier says that its product "learns each new account for 14
+days". Name two groups of accounts that this leaves unwatched, and one
+thing you would do about it.</li>
+</ol>
+<p>Answer: New employees and newly created service or administrator
+accounts, and perhaps old accounts that return after a long absence, if
+the product starts learning again. Ask for a list of accounts still in
+learning, and cover them with a peer baseline or a few plain rules until
+the period ends.</p>
+<ol start="3" type="1">
+<li>An anomaly detection raises 60 alerts a day and about one a week is
+useful. The team wants to switch it off. What third choice does this
+session offer, and what must be checked first?</li>
+</ol>
+<p>Answer: Stop sending it to analysts directly, and let it add a small
+risk score to the user or host. First check that no important behaviour
+depends on this detection alone, because a single risk event will never
+raise an alert by itself.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Anomaly</strong> — An observation that differs clearly from
+what the history or the peers would lead you to expect; it says
+"different", not "malicious".</li>
+<li><strong>Base rate</strong> — How often something really happens
+among all the events examined; when it is very low, even an accurate
+detection produces mostly false alerts.</li>
+<li><strong>Drift</strong> — A change in the data or the environment,
+gradual or simply not announced to the detection's owner, that makes a
+baseline, a model or a rule fit less well than when it was built.</li>
+<li><strong>Machine learning (ML)</strong> — Building part of a
+detection's logic from examples, by a program, instead of writing it by
+hand.</li>
+<li><strong>Model</strong> — The set of calculations a machine learning
+program has worked out, which turns the fields of a new event into a
+score or a class.</li>
+<li><strong>Precision</strong> — The proportion of a detection's alerts
+that are true positives: true positives divided by true positives plus
+false positives.</li>
+<li><strong>Supervised learning</strong> — Machine learning from
+examples that people have already labelled.</li>
+<li><strong>Unsupervised learning</strong> — Machine learning from
+examples without labels, often used to find items unlike the rest.</li>
+<li><strong>User and entity behaviour analytics (UEBA)</strong> —
+Products that build a profile of each user and host and report
+departures from it.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A fixed threshold, a baseline and a learned model are points on one
+line. Moving along it buys fit and costs explanation.</li>
+<li>Prefer the simple method when you can name the behaviour, must
+explain each alert, have little history, or have nobody to own a
+model.</li>
+<li>ML helps with many weak features, large sets of labelled examples,
+grouping similar entities, and putting work in order.</li>
+<li>Both need the same evidence: clean history, a test on other data,
+known cases, a reason an analyst can read, and a plan for change.</li>
+<li><strong>Practical takeaway:</strong> ask every supplier for alerts
+per day and useful alerts per day in your environment, and make the
+model beat your own simple baseline first.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Advanced threat detection with User and Entity Behavior
+Analytics (UEBA) in Microsoft Sentinel</em>, 2026, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/azure/sentinel/identify-threats-with-entity-behavior-analytics">https://learn.microsoft.com/en-us/azure/sentinel/identify-threats-with-entity-behavior-analytics</a></li>
+<li><em>Use customizable anomalies to detect threats in Microsoft
+Sentinel</em>, 2026, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/azure/sentinel/soc-ml-anomalies">https://learn.microsoft.com/en-us/azure/sentinel/soc-ml-anomalies</a></li>
+<li><em>Risk detection types and levels</em>, Microsoft Entra ID
+Protection, 2026, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/entra/id-protection/concept-identity-protection-risks">https://learn.microsoft.com/en-us/entra/id-protection/concept-identity-protection-risks</a></li>
+<li><em>anomalydetection</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/anomalydetection">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/anomalydetection</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S09-L03.html">← S09-L03 — Statistical baselines and thresholds</a><a href="S09-L05.html">S09-L05 — Handing over an alert: enrichment, context and the runbook →</a></nav></main></body></html>

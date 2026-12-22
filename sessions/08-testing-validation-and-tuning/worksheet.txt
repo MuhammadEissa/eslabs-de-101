@@ -1,0 +1,30 @@
+Lab 08 deliverable: measure and tune GMB-DET-045 for Gulf Meridian Bank
+
+Complete Lab 08 (see the lab lesson in this session) using the gmb8 files, then copy this template into your answer and fill in every line. Write the SPL one command per line. Copy the Sigma rule from your filled-in sigma-template.txt. Give counts with every percentage. You do not need Splunk; the SPL is marked as written logic. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+1. Before
+- As recorded: alerts, true positives, false positives, precision, alerts a day, analyst hours:
+- As reviewed: the same six measures:
+- Class corrections (for each: alert_id, recorded label, whether it counts as a true positive or a false positive as reviewed, why):
+
+2. Causes of the noise
+- For each cause: number of alerts, how you recognise it, and any true positive found inside the group:
+
+3. The tuned detection
+- SPL:
+- Sigma rule:
+- Changes to the logic that are not exclusions, and why:
+- For each exclusion: exact conditions; scope; reason with evidence; blind spot; review date:
+
+4. After
+- The same six measures on the same 30 days:
+- The alert_id of every true positive kept:
+- Why you stopped tuning where you did:
+
+5. One broad exclusion you rejected
+- Its conditions, the alerts it would remove, and the true positives it would lose:
+
+6. Recall estimate
+- Before and after tuning, with both counts:
+- Each known instance that raised no alert (entry_id), and why it was missed:
+- One sentence on what this estimate can and cannot show:

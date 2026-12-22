@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exercise 02 — A prioritised backlog of ten requirements | DE 101</title><meta name="description" content="Session 02: Threat-Informed Requirements"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/02-threat-informed-requirements/exercise.md">View on GitHub</a></div></div><main><p class="ses">Session 02: Threat-Informed Requirements</p><h1>Exercise 02 — A prioritised backlog of ten requirements</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/02-threat-informed-requirements/files/threat-report-a.txt" download>Exercise 02: threat report A, payment fraud through staff mailboxes (TXT)</a></li><li><a href="../sessions/02-threat-informed-requirements/files/threat-report-b.txt" download>Exercise 02: threat report B, data theft and extortion (TXT)</a></li><li><a href="../sessions/02-threat-informed-requirements/files/gmb-asset-profile.csv" download>Exercise 02: Gulf Meridian Bank asset profile (CSV)</a></li><li><a href="../sessions/02-threat-informed-requirements/files/gmb-backlog-template.csv" download>Exercise 02: backlog template (CSV)</a></li><li><a href="../sessions/02-threat-informed-requirements/files/gmb-coverage-map-template.csv" download>Exercise 02: coverage map template (CSV)</a></li><li><a href="../sessions/02-threat-informed-requirements/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this exercise you will be able to:</p>
+<ul>
+<li><strong>DE101-S02-O2</strong> Extract detectable behaviours from a
+threat report.</li>
+<li><strong>DE101-S02-O3</strong> Write a detection requirement:
+behaviour, scope, data needed, expected response.</li>
+<li><strong>DE101-S02-O4</strong> Prioritise a backlog by threat
+relevance, impact, data availability and effort.</li>
+<li><strong>DE101-S02-O5</strong> Build and read a coverage map without
+mistaking "a rule exists" for "we would detect it".</li>
+</ul>
+<p>You will also use what Lesson S02-L01 taught about MITRE ATT&amp;CK
+to map each behaviour.</p>
+<p>Time: about 60 minutes in class (50 minutes of work and 10 minutes of
+discussion), or about 2 hours on your own. If you do not finish all ten
+requirements in class, finish them before you submit.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Gulf Meridian Bank is a fictional UAE bank. In December 2026 its SOC
+received two threat reports: one from the regional banks' threat-sharing
+group about payment fraud through staff mailboxes, and an internal
+intelligence note about data theft and extortion against other financial
+firms in the region. The SOC lead, Karim Nassar, has asked the detection
+engineering team for a prioritised backlog of ten detection requirements
+drawn from the two reports, to decide what the team builds in the first
+quarter of 2027.</p>
+<p>He has given you the bank's current asset profile, which lists each
+asset group, how critical it is, what data reaches the SIEM from it, and
+which existing detections claim to cover it. He wants each requirement
+written so that the triage team and the data owners can agree it, and
+each priority explained so that he can defend the order to the bank's
+management.</p>
+<p>You are the detection engineer writing that backlog. You do not have
+access to the SIEM.</p>
+<h2 id="before-you-start">Before you start</h2>
+<ul>
+<li><strong>Files:</strong> open these five files from this lesson's
+resources, in a text editor or a spreadsheet.</li>
+<li><code>threat-report-a.txt</code>: threat report A, issued 8 December
+2026, paragraphs A1 to A12.</li>
+<li><code>threat-report-b.txt</code>: threat report B (intelligence note
+GMB-TI-2026-031), dated 15 December 2026, paragraphs B1 to B12.</li>
+<li><code>gmb-asset-profile.csv</code>: Gulf Meridian Bank's asset
+profile, one row per asset group, 17 rows. Columns:
+<code>asset_group_id</code>, <code>asset_group</code>,
+<code>description</code>, <code>criticality</code> (Critical, High or
+Medium, as rated by the bank), <code>approx_count</code>,
+<code>location</code>, <code>internet_facing</code>,
+<code>platform</code>, <code>authentication</code>,
+<code>data_in_siem</code> (what reaches the SIEM today),
+<code>data_not_in_siem</code> (what does not),
+<code>existing_detections</code> (detections that run against this asset
+group, with their logic in short), <code>change_history</code> (dated
+changes), <code>owner</code> and <code>row_last_verified</code>.</li>
+<li><code>gmb-backlog-template.csv</code>: the backlog template, with
+the requirement record fields from Lesson S02-L03, the four factors from
+Lesson S02-L04, one example row from the Al Noor Health lessons (delete
+it before you submit) and ten empty rows.</li>
+<li><code>gmb-coverage-map-template.csv</code>: the coverage map
+template, with the columns of the coverage map record from Lesson
+S02-L05, one example row from that lesson (delete it before you submit)
+and ten empty rows.</li>
+<li><strong>Time window:</strong> the reports describe activity from
+August to November 2026. The asset profile was verified on 1 December
+2026 (one row on 9 December 2026). Treat it as true on the day you write
+the backlog.</li>
+<li><strong>Method:</strong> everything you need is in the five files
+and the lessons; no SIEM or other tool is needed. Work in the template
+in a spreadsheet, or copy its columns into a text table.</li>
+<li><strong>Extraction:</strong> use the method in Lesson S02-L02,
+keeping the reports' paragraph numbers.</li>
+<li><strong>Requirements:</strong> write each one with the four parts in
+Lesson S02-L03. Use the asset group names and counts from the profile
+for scope, and its <code>data_in_siem</code> and
+<code>data_not_in_siem</code> columns for the data line.</li>
+<li><strong>Scoring:</strong> use the course's scheme from Lesson
+S02-L04, exactly as taught: threat relevance, impact, data availability
+and effort, each from 1 to 3 using the anchors in that lesson; priority
+score = 2 × threat relevance + 2 × impact + data availability + effort;
+bands P1 (15 to 18), P2 (11 to 14), P3 (6 to 10); ties broken by the
+higher sum of relevance and impact, then by the higher data
+availability. Where two requirements are still tied after both rules,
+put them in any order; you do not need to give a reason. Use the bank's
+own <code>criticality</code> ratings for impact.</li>
+<li><strong>Existing coverage:</strong> before you score, check the
+<code>existing_detections</code> column with the questions from Lesson
+S02-L05: would that detection notice your requirement's behaviour,
+across your scope, with the data the profile shows?</li>
+<li><strong>ATT&amp;CK:</strong> map each behaviour to MITRE ATT&amp;CK
+v20.1 on attack.mitre.org, and record the technique in the template's
+working-note column. The mapping helps you check for duplicates and is
+used in the class discussion; it is marked only where it appears in your
+coverage map rows.</li>
+</ul>
+<h2 id="tasks">Tasks</h2>
+<ol type="1">
+<li>Read both reports in full. List every attacker action as a behaviour
+statement, with the report paragraph it comes from.</li>
+<li>For each behaviour, decide whether Gulf Meridian Bank could detect
+it: does the bank run the system it targets, in the way it was attacked,
+and would detecting it still be useful? Mark each one
+<em>detectable</em>, <em>not detectable by us</em> or <em>detectable
+only with data we do not collect</em>, with the asset profile row that
+tells you.</li>
+<li>Map each detectable behaviour to an ATT&amp;CK v20.1 technique or
+sub-technique, and use the mappings to check that no two of your
+candidates describe the same behaviour.</li>
+<li>Choose ten behaviours and write a detection requirement for each:
+behaviour, scope, data needed (including whether it is collected today)
+and expected response.</li>
+<li>For each requirement, check any existing detection the asset profile
+lists for its scope, and decide whether it would really detect the
+behaviour. Write the conclusion in the <code>existing_coverage</code>
+column.</li>
+<li>Score each requirement on the four factors, with a reason for each
+value that cites the report paragraph or the asset profile row it relies
+on. Calculate the priority score and band.</li>
+<li>Put the ten requirements in priority order, applying the tie-break
+rule, and number them REQ-01 (highest) to REQ-10.</li>
+<li>List the requirements in your backlog that depend on data the bank
+does not collect today. You will need this list for the class
+discussion, and Session 03 returns to it.</li>
+<li>For each requirement whose scope includes an asset group with a
+detection in the <code>existing_detections</code> column, write one
+coverage map row in <code>gmb-coverage-map-template.csv</code>: the
+ATT&amp;CK technique with the ATT&amp;CK version, the scope, the
+existing detection, the data in scope as a count from the profile, the
+last test (write "none recorded" if the profile records none), the
+coverage level from 0 to 3 for your requirement's behaviour on the
+course's scale from Lesson S02-L05, and the gap and action. Use the
+<code>procedures_covered</code> column to work out the level.</li>
+<li>Karim can fund five new builds this quarter. In two or three
+sentences, say which five of your ten you would fund and what risk the
+bank carries by deferring the other five.</li>
+</ol>
+<p>If you work in a pair or a small group, discuss your extraction and
+scores together, but write your own backlog.</p>
+<h2 id="what-to-submit">What to submit</h2>
+<p><strong>The limit.</strong> One answer holds at most 20,000
+characters, counting spaces and line ends, and no attachment. Text
+beyond that is lost, and you may see no warning. Keep yours under
+18,000.</p>
+<p>Submit your backlog as text in the <strong>Exercise 02
+deliverable</strong> practical, using the template there. For each of
+your ten requirements, in priority order:</p>
+<ul>
+<li>its behaviour;</li>
+<li>its scope;</li>
+<li>the data needed;</li>
+<li>the expected response;</li>
+<li>its priority score, with the reason;</li>
+</ul>
+<p>and also:</p>
+<ul>
+<li>a coverage map row for each requirement whose scope has an existing
+detection in the profile (task 9);</li>
+<li>the funding line: which five you would fund this quarter and the
+risk carried by deferring the rest (task 10).</li>
+</ul>
+<p>The reason for the score should give the value of each of the four
+factors and what in the reports or the asset profile supports it. Your
+conclusion about any existing detection goes in its coverage map row.
+Tasks 1 to 3 and 8 inform your backlog and the class discussion; you do
+not submit them separately. Use only the fictional bank in the scenario;
+do not include real employer names, detections or data.</p>
+<h2 id="references">References</h2>
+<ul>
+<li><em>MITRE ATT&amp;CK</em> (Enterprise, v20.1, 2026), The MITRE
+Corporation: <a
+href="https://attack.mitre.org/">https://attack.mitre.org/</a></li>
+<li><em>Get Started</em> ("How should I not use ATT&amp;CK?"), MITRE
+ATT&amp;CK: <a
+href="https://attack.mitre.org/resources/">https://attack.mitre.org/resources/</a></li>
+<li>Lessons S02-L02 (Extracting detectable behaviours from a threat
+report), S02-L03 (Writing a detection requirement), S02-L04
+(Prioritising the detection backlog) and S02-L05 (Coverage maps that
+tell the truth) in this session.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S02-L05.html">← S02-L05 — Coverage maps that tell the truth</a><a href="S03-L01.html">S03-L01 — What each data source records and misses →</a></nav></main></body></html>

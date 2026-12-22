@@ -1,0 +1,215 @@
+entity,entity_type,department,site,account_type,privileged,criticality,assigned
+adm-dba01,user,IT administration,DXB,administrator,true,,
+adm-hd01,user,IT administration,DXB,administrator,true,,
+adm-hd02,user,IT administration,DXB,administrator,true,,
+adm-iam01,user,IT administration,DXB,administrator,true,,
+adm-iam02,user,IT administration,DXB,administrator,true,,
+adm-it01,user,IT administration,DXB,administrator,true,,
+adm-it02,user,IT administration,DXB,administrator,true,,
+adm-it03,user,IT administration,DXB,administrator,true,,
+adm-it04,user,IT administration,DXB,administrator,true,,
+adm-it05,user,IT administration,DXB,administrator,true,,
+adm-it06,user,IT administration,DXB,administrator,true,,
+adm-sec01,user,IT administration,DXB,administrator,true,,
+audit.staff01,user,Internal audit,AUH,person,false,,GMB-WKS-AUH-014
+audit.staff02,user,Internal audit,AUH,person,false,,GMB-WKS-AUH-040
+audit.staff03,user,Internal audit,AUH,person,false,,GMB-WKS-AUH-023
+audit.staff04,user,Internal audit,AUH,person,false,,GMB-WKS-AUH-013
+branch.mgr01,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-004
+callcentre.agent01,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-037
+callcentre.agent02,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-033
+callcentre.agent03,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-032
+callcentre.agent04,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-020
+callcentre.agent06,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-001
+callcentre.agent07,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-035
+callcentre.agent08,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-030
+callcentre.agent09,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-057
+callcentre.agent10,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-056
+callcentre.agent11,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-025
+callcentre.agent12,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-006
+callcentre.lead01,user,Contact centre,DXB,person,false,,GMB-WKS-DXB-039
+compliance01,user,Compliance,AUH,person,false,,GMB-WKS-AUH-009
+compliance02,user,Compliance,AUH,person,false,,GMB-WKS-AUH-021
+compliance03,user,Compliance,AUH,person,false,,GMB-WKS-AUH-038
+compliance04,user,Compliance,AUH,person,false,,GMB-WKS-AUH-028
+dev.huda,user,Software Development,DXB,person,false,,GMB-WKS-DXB-051
+dev.noura,user,Software Development,DXB,person,false,,GMB-WKS-DXB-007
+dev.rami,user,Software Development,DXB,person,false,,GMB-WKS-DXB-060
+dev.salma,user,Software Development,DXB,person,false,,GMB-WKS-DXB-042
+dev.tariq,user,Software Development,DXB,person,false,,GMB-WKS-DXB-046
+fin.analyst01,user,Finance,DXB,person,false,,GMB-WKS-DXB-050
+fin.analyst02,user,Finance,DXB,person,false,,GMB-WKS-DXB-016
+fin.analyst04,user,Finance,DXB,person,false,,GMB-WKS-DXB-029
+fin.analyst05,user,Finance,DXB,person,false,,GMB-WKS-DXB-048
+fin.analyst06,user,Finance,DXB,person,false,,GMB-WKS-DXB-034
+fin.analyst07,user,Finance,DXB,person,false,,GMB-WKS-DXB-012
+fin.analyst08,user,Finance,DXB,person,false,,GMB-WKS-DXB-052
+fin.analyst09,user,Finance,AUH,person,false,,GMB-WKS-AUH-032
+fin.analyst10,user,Finance,AUH,person,false,,GMB-WKS-AUH-033
+fin.analyst11,user,Finance,AUH,person,false,,GMB-WKS-AUH-031
+fin.analyst12,user,Finance,AUH,person,false,,GMB-WKS-AUH-029
+fin.analyst13,user,Finance,AUH,person,false,,GMB-WKS-AUH-034
+fin.analyst14,user,Finance,AUH,person,false,,GMB-WKS-AUH-015
+hr.officer01,user,Human resources,DXB,person,false,,GMB-WKS-DXB-041
+hr.officer02,user,Human resources,DXB,person,false,,GMB-WKS-DXB-043
+hr.officer03,user,Human resources,DXB,person,false,,GMB-WKS-DXB-040
+hr.officer04,user,Human resources,AUH,person,false,,GMB-WKS-AUH-017
+it.support01,user,IT support,DXB,person,false,,GMB-WKS-DXB-015
+it.support02,user,IT support,DXB,person,false,,GMB-WKS-DXB-005
+it.support03,user,IT support,DXB,person,false,,GMB-WKS-DXB-019
+it.support05,user,IT support,DXB,person,false,,GMB-WKS-DXB-031
+it.support06,user,IT support,DXB,person,false,,GMB-WKS-DXB-045
+ops.analyst01,user,Operations,DXB,person,false,,GMB-WKS-DXB-047
+ops.analyst05,user,Operations,DXB,person,false,,GMB-WKS-DXB-026
+ops.analyst06,user,Operations,DXB,person,false,,GMB-WKS-DXB-013
+ops.analyst07,user,Operations,DXB,person,false,,GMB-WKS-DXB-011
+ops.analyst08,user,Operations,DXB,person,false,,GMB-WKS-DXB-018
+ops.analyst09,user,Operations,DXB,person,false,,GMB-WKS-DXB-058
+ops.analyst10,user,Operations,DXB,person,false,,GMB-WKS-DXB-054
+ops.analyst11,user,Operations,DXB,person,false,,GMB-WKS-DXB-014
+ops.analyst12,user,Operations,DXB,person,false,,GMB-WKS-DXB-021
+plat.leila,user,Cloud platform,DXB,person,false,,GMB-WKS-DXB-010
+plat.omar,user,Cloud platform,DXB,person,false,,GMB-WKS-DXB-003
+plat.yusuf,user,Cloud platform,DXB,person,false,,GMB-WKS-DXB-022
+risk.analyst01,user,Risk,AUH,person,false,,GMB-WKS-AUH-008
+risk.analyst03,user,Risk,AUH,person,false,,GMB-WKS-AUH-016
+risk.analyst04,user,Risk,AUH,person,false,,GMB-WKS-AUH-027
+risk.analyst05,user,Risk,AUH,person,false,,GMB-WKS-AUH-039
+sec.nadia,user,Security,DXB,person,false,,GMB-WKS-DXB-049
+teller.auh01,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-006
+teller.auh02,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-002
+teller.auh03,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-007
+teller.auh04,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-019
+teller.auh05,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-020
+teller.auh06,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-025
+teller.auh07,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-036
+teller.auh08,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-001
+teller.auh09,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-026
+teller.auh10,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-035
+teller.auh11,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-010
+teller.auh12,user,Branch operations,AUH,person,false,,GMB-WKS-AUH-030
+teller.dxb01,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-004
+teller.dxb02,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-028
+teller.dxb03,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-036
+teller.dxb04,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-008
+teller.dxb05,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-009
+teller.dxb06,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-002
+teller.dxb08,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-044
+teller.dxb09,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-038
+teller.dxb10,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-027
+teller.dxb11,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-055
+teller.dxb12,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-053
+teller.dxb13,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-017
+teller.dxb14,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-024
+teller.dxb15,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-059
+teller.dxb16,user,Branch operations,DXB,person,false,,GMB-WKS-DXB-023
+treasury.dealer01,user,Treasury,AUH,person,false,,GMB-WKS-AUH-024
+treasury.dealer04,user,Treasury,AUH,person,false,,GMB-WKS-AUH-037
+treasury.dealer05,user,Treasury,AUH,person,false,,GMB-WKS-AUH-005
+treasury01,user,Treasury,AUH,person,false,,GMB-WKS-AUH-011
+treasury02,user,Treasury,AUH,person,false,,GMB-WKS-AUH-018
+treasury03,user,Treasury,AUH,person,false,,GMB-WKS-AUH-003
+treasury04,user,Treasury,AUH,person,false,,GMB-WKS-AUH-012
+treasury05,user,Treasury,AUH,person,false,,GMB-WKS-AUH-022
+GMB-APP01,host,Data centre servers,DXB,,,high,
+GMB-RDS01,host,Data centre servers,DXB,,,high,
+GMB-WKS-AUH-001,host,Branch operations,AUH,,,low,teller.auh08
+GMB-WKS-AUH-002,host,Branch operations,AUH,,,low,teller.auh02
+GMB-WKS-AUH-003,host,Treasury,AUH,,,high,treasury03
+GMB-WKS-AUH-004,host,Branch operations,AUH,,,low,branch.mgr01
+GMB-WKS-AUH-005,host,Treasury,AUH,,,high,treasury.dealer05
+GMB-WKS-AUH-006,host,Branch operations,AUH,,,low,teller.auh01
+GMB-WKS-AUH-007,host,Branch operations,AUH,,,low,teller.auh03
+GMB-WKS-AUH-008,host,Risk,AUH,,,medium,risk.analyst01
+GMB-WKS-AUH-009,host,Compliance,AUH,,,medium,compliance01
+GMB-WKS-AUH-010,host,Branch operations,AUH,,,low,teller.auh11
+GMB-WKS-AUH-011,host,Treasury,AUH,,,high,treasury01
+GMB-WKS-AUH-012,host,Treasury,AUH,,,high,treasury04
+GMB-WKS-AUH-013,host,Internal audit,AUH,,,medium,audit.staff04
+GMB-WKS-AUH-014,host,Internal audit,AUH,,,medium,audit.staff01
+GMB-WKS-AUH-015,host,Finance,AUH,,,medium,fin.analyst14
+GMB-WKS-AUH-016,host,Risk,AUH,,,medium,risk.analyst03
+GMB-WKS-AUH-017,host,Human resources,AUH,,,medium,hr.officer04
+GMB-WKS-AUH-018,host,Treasury,AUH,,,high,treasury02
+GMB-WKS-AUH-019,host,Branch operations,AUH,,,low,teller.auh04
+GMB-WKS-AUH-020,host,Branch operations,AUH,,,low,teller.auh05
+GMB-WKS-AUH-021,host,Compliance,AUH,,,medium,compliance02
+GMB-WKS-AUH-022,host,Treasury,AUH,,,high,treasury05
+GMB-WKS-AUH-023,host,Internal audit,AUH,,,medium,audit.staff03
+GMB-WKS-AUH-024,host,Treasury,AUH,,,high,treasury.dealer01
+GMB-WKS-AUH-025,host,Branch operations,AUH,,,low,teller.auh06
+GMB-WKS-AUH-026,host,Branch operations,AUH,,,low,teller.auh09
+GMB-WKS-AUH-027,host,Risk,AUH,,,medium,risk.analyst04
+GMB-WKS-AUH-028,host,Compliance,AUH,,,medium,compliance04
+GMB-WKS-AUH-029,host,Finance,AUH,,,medium,fin.analyst12
+GMB-WKS-AUH-030,host,Branch operations,AUH,,,low,teller.auh12
+GMB-WKS-AUH-031,host,Finance,AUH,,,medium,fin.analyst11
+GMB-WKS-AUH-032,host,Finance,AUH,,,medium,fin.analyst09
+GMB-WKS-AUH-033,host,Finance,AUH,,,medium,fin.analyst10
+GMB-WKS-AUH-034,host,Finance,AUH,,,medium,fin.analyst13
+GMB-WKS-AUH-035,host,Branch operations,AUH,,,low,teller.auh10
+GMB-WKS-AUH-036,host,Branch operations,AUH,,,low,teller.auh07
+GMB-WKS-AUH-037,host,Treasury,AUH,,,high,treasury.dealer04
+GMB-WKS-AUH-038,host,Compliance,AUH,,,medium,compliance03
+GMB-WKS-AUH-039,host,Risk,AUH,,,medium,risk.analyst05
+GMB-WKS-AUH-040,host,Internal audit,AUH,,,medium,audit.staff02
+GMB-WKS-DXB-001,host,Contact centre,DXB,,,low,callcentre.agent06
+GMB-WKS-DXB-002,host,Branch operations,DXB,,,low,teller.dxb06
+GMB-WKS-DXB-003,host,Cloud platform,DXB,,,high,plat.omar
+GMB-WKS-DXB-004,host,Branch operations,DXB,,,low,teller.dxb01
+GMB-WKS-DXB-005,host,IT support,DXB,,,medium,it.support02
+GMB-WKS-DXB-006,host,Contact centre,DXB,,,low,callcentre.agent12
+GMB-WKS-DXB-007,host,Software Development,DXB,,,medium,dev.noura
+GMB-WKS-DXB-008,host,Branch operations,DXB,,,low,teller.dxb04
+GMB-WKS-DXB-009,host,Branch operations,DXB,,,low,teller.dxb05
+GMB-WKS-DXB-010,host,Cloud platform,DXB,,,high,plat.leila
+GMB-WKS-DXB-011,host,Operations,DXB,,,medium,ops.analyst07
+GMB-WKS-DXB-012,host,Finance,DXB,,,medium,fin.analyst07
+GMB-WKS-DXB-013,host,Operations,DXB,,,medium,ops.analyst06
+GMB-WKS-DXB-014,host,Operations,DXB,,,medium,ops.analyst11
+GMB-WKS-DXB-015,host,IT support,DXB,,,medium,it.support01
+GMB-WKS-DXB-016,host,Finance,DXB,,,medium,fin.analyst02
+GMB-WKS-DXB-017,host,Branch operations,DXB,,,low,teller.dxb13
+GMB-WKS-DXB-018,host,Operations,DXB,,,medium,ops.analyst08
+GMB-WKS-DXB-019,host,IT support,DXB,,,medium,it.support03
+GMB-WKS-DXB-020,host,Contact centre,DXB,,,low,callcentre.agent04
+GMB-WKS-DXB-021,host,Operations,DXB,,,medium,ops.analyst12
+GMB-WKS-DXB-022,host,Cloud platform,DXB,,,high,plat.yusuf
+GMB-WKS-DXB-023,host,Branch operations,DXB,,,low,teller.dxb16
+GMB-WKS-DXB-024,host,Branch operations,DXB,,,low,teller.dxb14
+GMB-WKS-DXB-025,host,Contact centre,DXB,,,low,callcentre.agent11
+GMB-WKS-DXB-026,host,Operations,DXB,,,medium,ops.analyst05
+GMB-WKS-DXB-027,host,Branch operations,DXB,,,low,teller.dxb10
+GMB-WKS-DXB-028,host,Branch operations,DXB,,,low,teller.dxb02
+GMB-WKS-DXB-029,host,Finance,DXB,,,medium,fin.analyst04
+GMB-WKS-DXB-030,host,Contact centre,DXB,,,low,callcentre.agent08
+GMB-WKS-DXB-031,host,IT support,DXB,,,medium,it.support05
+GMB-WKS-DXB-032,host,Contact centre,DXB,,,low,callcentre.agent03
+GMB-WKS-DXB-033,host,Contact centre,DXB,,,low,callcentre.agent02
+GMB-WKS-DXB-034,host,Finance,DXB,,,medium,fin.analyst06
+GMB-WKS-DXB-035,host,Contact centre,DXB,,,low,callcentre.agent07
+GMB-WKS-DXB-036,host,Branch operations,DXB,,,low,teller.dxb03
+GMB-WKS-DXB-037,host,Contact centre,DXB,,,low,callcentre.agent01
+GMB-WKS-DXB-038,host,Branch operations,DXB,,,low,teller.dxb09
+GMB-WKS-DXB-039,host,Contact centre,DXB,,,low,callcentre.lead01
+GMB-WKS-DXB-040,host,Human resources,DXB,,,medium,hr.officer03
+GMB-WKS-DXB-041,host,Human resources,DXB,,,medium,hr.officer01
+GMB-WKS-DXB-042,host,Software Development,DXB,,,medium,dev.salma
+GMB-WKS-DXB-043,host,Human resources,DXB,,,medium,hr.officer02
+GMB-WKS-DXB-044,host,Branch operations,DXB,,,low,teller.dxb08
+GMB-WKS-DXB-045,host,IT support,DXB,,,medium,it.support06
+GMB-WKS-DXB-046,host,Software Development,DXB,,,medium,dev.tariq
+GMB-WKS-DXB-047,host,Operations,DXB,,,medium,ops.analyst01
+GMB-WKS-DXB-048,host,Finance,DXB,,,medium,fin.analyst05
+GMB-WKS-DXB-049,host,Security,DXB,,,high,sec.nadia
+GMB-WKS-DXB-050,host,Finance,DXB,,,medium,fin.analyst01
+GMB-WKS-DXB-051,host,Software Development,DXB,,,medium,dev.huda
+GMB-WKS-DXB-052,host,Finance,DXB,,,medium,fin.analyst08
+GMB-WKS-DXB-053,host,Branch operations,DXB,,,low,teller.dxb12
+GMB-WKS-DXB-054,host,Operations,DXB,,,medium,ops.analyst10
+GMB-WKS-DXB-055,host,Branch operations,DXB,,,low,teller.dxb11
+GMB-WKS-DXB-056,host,Contact centre,DXB,,,low,callcentre.agent10
+GMB-WKS-DXB-057,host,Contact centre,DXB,,,low,callcentre.agent09
+GMB-WKS-DXB-058,host,Operations,DXB,,,medium,ops.analyst09
+GMB-WKS-DXB-059,host,Branch operations,DXB,,,low,teller.dxb15
+GMB-WKS-DXB-060,host,Software Development,DXB,,,medium,dev.rami

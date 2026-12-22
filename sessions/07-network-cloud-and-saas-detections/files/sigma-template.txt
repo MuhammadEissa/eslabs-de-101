@@ -1,0 +1,40 @@
+# DE 101 Session 07 lab: Sigma rule template (Sigma specification v2.1.0).
+# Make one copy per lab task, replace every <...> placeholder, and delete the lines you do not need.
+# Field names: use the names in the course files exactly as written, such as src_host, dest_host,
+# url_path and bytes_out in gmb-proxy, and eventName, errorCode, requestParameters.userName,
+# userIdentity.userName and userIdentity.sessionContext.sessionIssuer.arn in gmb-cloudtrail.
+# The logsource values below are this course's choice; they were not checked against Sigma's
+# log source taxonomy. For gmb-proxy use category proxy and product gmb-course;
+# for gmb-cloudtrail use product aws and service cloudtrail.
+# Sigma values match case-insensitively by default. Put values that contain colons, such as ARNs,
+# in single quotes, for example 'arn:aws:iam::111122223333:role/example'.
+# Value modifiers you may need: |contains, |startswith, |endswith, |re, |exists, |gte.
+# Condition words: and, or, not, 1 of selection*, all of selection*.
+# Counting over time needs a correlation rule: add a line containing only three dashes after this
+# rule, then a second rule with a name, a correlation section (type, rules, group-by, timespan,
+# condition), as in the worked detection of Lesson S07-L03. If Sigma cannot express part of your
+# logic (a gap between rows, a count of distinct hosts per destination, a comparison of two fields),
+# say so in the description.
+title: <short name of the behaviour>
+id: <a new random UUID>
+name: <short_name_in_lower_case_with_underscores>
+status: experimental
+description: <one or two sentences on what the rule detects, and anything it cannot express>
+author: <your name>
+date: <YYYY-MM-DD>
+logsource:
+    product: <aws, or gmb-course for the proxy file>
+    service: <cloudtrail; for the proxy file replace this line with category proxy>
+detection:
+    selection:
+        <FieldName>: '<value>'
+        <FieldName>|<modifier>: '<value>'
+    filter_<name>:
+        <FieldName>: '<value>'
+    condition: selection and not filter_<name>
+falsepositives:
+    - <legitimate activity that could still match>
+tags:
+    - attack.<tactic name, for example command-and-control>
+    - attack.<technique identifier in lower case, for example t1071.001>
+level: <informational, low, medium, high or critical>

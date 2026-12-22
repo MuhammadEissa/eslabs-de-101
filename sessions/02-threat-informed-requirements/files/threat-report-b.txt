@@ -1,0 +1,70 @@
+THREAT REPORT B
+
+Intelligence note GMB-TI-2026-031: data theft and extortion against regional financial firms
+
+Prepared by: Adel Mansour, threat intelligence analyst, Gulf Meridian Bank SOC
+Date: 15 December 2026
+Sources: a briefing to member banks by the regional banks' threat-sharing group on 11 December 2026, and incident summaries shared with the group by two of the affected firms
+Handling: internal to Gulf Meridian Bank
+
+Written for the DE 101 course. The organisations, people, activity and every value in this note are fictional. The affected firms are not named, as the briefing did not name them.
+
+This note summarises what the briefing said. It does not assess what applies to Gulf Meridian Bank; that is for the detection engineering backlog review.
+
+------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------
+
+B1. Since September 2026, three financial firms in the region (an exchange house, a consumer finance company and an insurer) have had data stolen and servers encrypted, followed by a demand for payment to stop the data being published. The briefing treated the three as one activity set, 26-B, because the ransom note wording and the cloud storage accounts that received the stolen data were the same in each case.
+
+------------------------------------------------------------
+INITIAL ACCESS (different at each firm)
+------------------------------------------------------------
+
+B2. Exchange house: the operators exploited a vulnerability in the firm's web-based managed file transfer product, which it used to exchange files with partners, and ran commands on the appliance. The briefing did not name the product. A fix had been available from the product's maker for two weeks before the intrusion.
+
+B3. Consumer finance company: the operators exploited a flaw in a customer-facing web application and left a small script in the web server's content folder. Requests to that script made the web server run commands on the server. The briefing listed commands that display the current user, the network settings and the running processes.
+
+B4. Insurer: the operators tried a few common passwords ("Winter2026!", "Welcome@123", and the company's name followed by the year) against the insurer's remote access VPN. They used several hundred account names and spread the attempts over four days from more than 300 addresses, so that no account had more than two failures in a day. Three accounts belonging to an outside IT support company signed in successfully. Those accounts did not require MFA.
+
+------------------------------------------------------------
+MOVING THROUGH THE NETWORK (all three firms)
+------------------------------------------------------------
+
+B5. On the first Windows server they reached, the operators used a tool built into Windows to save the memory of the process that handles sign-ins to a file, and copied the file off the server. Later in the intrusion they used administrator passwords that, the investigators concluded, could only have come from that file.
+
+B6. They ran built-in commands to list the members of the domain's administrator groups and the names of the file servers.
+
+B7. To run their programs on other servers, they created a new Windows service on each remote server, pointing at a program they had copied into C:\Windows\Temp, and started it. On some servers they also created a scheduled task with a name like a software updater, set to run the same program every morning at 04:00.
+
+B8. Shortly before the final stage, on every server they could reach, they stopped the endpoint security agent. Where the agent would not stop, they uninstalled it using an administrator account. On several servers they then cleared the Windows Security event log.
+
+------------------------------------------------------------
+DATA THEFT AND IMPACT
+------------------------------------------------------------
+
+B9. Over three to five nights, the operators packed data from file shares (HR records, customers' identity documents and finance reports) into password-protected archives with a common free archiving program, and uploaded the archives through the website of a public cloud storage service to accounts they controlled. The amount taken from each firm was between about 40 GB and 210 GB. At the insurer, the uploads were made from a file server.
+
+B10. In the last hours before encryption, the operators signed in to the backup console with a stolen administrator account and deleted the backup jobs and the backup catalogue. On Windows servers they ran commands that delete the volume shadow copies. They then encrypted the file servers and application servers, renamed the files with a new extension, and left a note in every folder.
+
+B11. The exchange house and the consumer finance company restored their systems from offline backups within a week. The insurer had no usable backups and was still recovering at the time of the briefing.
+
+------------------------------------------------------------
+INDICATORS (as listed in the briefing)
+------------------------------------------------------------
+
+B12.
+Sample of the addresses used for the password attempts at the insurer (more than 300 in total):
+  198.51.100.200 to 198.51.100.249
+  198.51.100.150 to 198.51.100.199
+Program copied to servers and run as a service (file path and SHA-256):
+  C:\Windows\Temp\svcupd.exe
+  2cf222f2cd9dd4bd302d8441fa8a549a65ca37e889656c6bbf3a5555e78ee35e
+Ransom note file name:
+  RESTORE-FILES.txt
+Extension added to encrypted files:
+  .locked26
+Cloud storage accounts that received the data: identifiers withheld by the sharing group.
+Archiving program: a genuine free program; its hash matches the publicly available release.
+
+END OF NOTE

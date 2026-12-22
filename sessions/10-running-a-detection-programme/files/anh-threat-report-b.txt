@@ -1,0 +1,57 @@
+THREAT REPORT B
+
+Intelligence note ANH-TI-2027-003: takeover of staff cloud accounts at health organisations
+
+Prepared by: threat intelligence lead, Al Noor Health
+Date: 21 January 2027
+Sources: a sharing group call on 14 January 2027, and written summaries from three member organisations
+Handling: internal to Al Noor Health
+
+Written for the DE 101 course. The organisations, people, activity and every value in this note are fictional. The three organisations are not named.
+
+This note says what was reported. It does not say what applies to Al Noor Health; that is for the detection backlog.
+
+------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------
+
+B1. Between October 2026 and early January 2027, two hospital groups and a medical research institute had staff cloud accounts taken over. In all three, files were copied out: staff files at one hospital group, patient lists at the other, and study data at the institute. Two were asked for money to keep the files from being published.
+
+------------------------------------------------------------
+GETTING INTO THE ACCOUNT
+------------------------------------------------------------
+
+B2. The passwords came from earlier leaks or from a copied sign-in page. At both hospital groups the second factor was a push prompt on a phone. The operators signed in again and again in the evening until the member of staff approved a prompt. The reports speak of between nine and about thirty prompts in under half an hour.
+
+B3. At the research institute there was no run of prompts. The account was entered once, from abroad, and the way the second factor was passed is not known.
+
+------------------------------------------------------------
+WHAT WAS DONE WITH THE ACCOUNT
+------------------------------------------------------------
+
+B4. At one hospital group and at the institute, the operators copied several hundred files within an hour. In one case they used a browser; in the other, the sync client, set up on a computer of their own.
+
+B5. At the other hospital group, the account's user was led to approve an application that asked for access to mail and files. The application kept its access after the password had been changed. This was found only in the directory's own audit log, two weeks later.
+
+B6. At the institute, some accounts were used more quietly over a day or less: a sign-in from a country where the person was not; an inbox rule that moved replies out of sight; a small number of files; and links that opened the files to people outside. No single step was unusual enough to be noticed. The institute found it afterwards by looking at each account's events together.
+
+B7. Also at the institute, the operators used a cloud administrator's access to the research platform on AWS to create an access key for another user on a Sunday afternoon. The administrator was at home and had not signed in that day. The institute suspects that research files were then read with the new key. It could not confirm this, because reads of the files were not logged.
+
+------------------------------------------------------------
+OTHER OBSERVATIONS
+------------------------------------------------------------
+
+B8. The addresses belonged to hosting providers in Europe and changed from case to case. The browsers were ordinary. Two of the three organisations had staff travelling in the same countries at the time.
+
+------------------------------------------------------------
+INDICATORS (from the written summaries)
+------------------------------------------------------------
+
+B9.
+Sign-in addresses:
+  198.51.100.103
+  198.51.100.104
+Copied sign-in page:
+  staff-access.health-portal.example.net
+
+END OF NOTE

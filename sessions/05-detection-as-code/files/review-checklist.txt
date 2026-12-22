@@ -1,0 +1,82 @@
+DE 101 Session 05 lab: detection review checklist
+===================================================
+
+Use this checklist to work through the rule and documentation you review. For every item write PASS,
+FAIL or N/A, and for every FAIL a short note: what is wrong, where (file and line number), and what the
+author should change. Then write your pull-request review with pr-review-template.txt.
+The items are this course's checklist, based on the Sigma specification v2.1.0, Palantir's ADS framework
+and Lessons S05-L01 to S05-L05. Its five parts are the five parts of the bank's checklist in Lesson S05-L03.
+
+Reviewer: <your name>          Author of the rule: <name, or "Sample A" / "Sample B">
+Rule reviewed: <file name>      Date: <YYYY-MM-DD>
+
+Part F. Rule format (Sigma specification and the bank's metadata policy)
+F1  title, logsource and detection are present, and detection has a condition.
+F2  title says what the rule detects, specifically.
+F3  id is a version 4 UUID and is not the id of any other rule you have been given.
+F4  status is one of: stable, test, experimental, deprecated, unsupported; under the bank's policy a new
+    rule is experimental, and stable comes only after a completed trial.
+    For a correlation, status goes on the correlation rule; base rules carry title, id or name,
+    logsource and detection only.
+F5  level is one of: informational, low, medium, high, critical.
+F6  logsource fits the data the rule reads: Security file (4624, 4625, 4697) = product windows,
+    service security; Sysmon event 1 = category process_creation, product windows.
+F7  every modifier used is one the specification defines, written correctly; any regular expression uses
+    only the metacharacters the modifiers appendix allows.
+F8  the condition does what it seems to say: check the precedence of or, and, not (or binds least),
+    and that brackets are used wherever and and or are mixed.
+F9  tags name one ATT&CK tactic and at least one technique, in the attack.tNNNN form.
+F10 falsepositives has at least one real entry, and agrees with the ADS False Positives section.
+F11 author and date are present, date written YYYY-MM-DD.
+    For a correlation, author, date, description, tags, falsepositives and level go on the correlation
+    rule; base rules carry title, id or name, logsource and detection only.
+
+Part L. Logic against the goal and the data
+L1  every field name in detection exists in the course file the rule reads, spelled as in the header
+    row (EventID stands for windows_event_code).
+L2  the condition selects exactly what the ADS Goal says: no more, no less. Name any difference.
+L3  letter case, quotes and paths are handled the way the requirement and the data need: compare every
+    value with how the data writes it.
+L4  check the rule against the course file with the spreadsheet method: apply each selection and filter
+    as a filter, combined as the condition says. Write the count you get and say whether it fits the
+    Goal. Do not write event_id values.
+L5  each constant (list, path, address range, threshold, window) is the right one for the requirement,
+    and each filter removes only what its stated reason covers.
+L6  anything the rule cannot express, or that a converter may change (regular expressions, case-sensitive
+    matching, correlation windows, placeholders, empty or missing values), is said in the description.
+
+Part E. Evidence
+E1  every figure the documentation gives as evidence (a normal level, a count, a measurement) says what
+    was measured, where and over what period, and whether that period is enough.
+E2  the count the documentation reports on the course files is the count the rule actually gives (L4).
+E3  there is a repeatable positive test with a pass result, and a negative test (or near-miss) that
+    must not fire.
+
+Part D. ADS documentation (Palantir's nine sections) and consistency
+D1  all nine sections are present, under these names, in this order: Goal, Categorization, Strategy
+    Abstract, Technical Context, Blind Spots and Assumptions, False Positives, Validation, Priority,
+    Response.
+D2  Goal names one behaviour in plain language.
+D3  Categorization gives tactic, technique and, where one fits, the sub-technique, and matches the rule's
+    tags.
+D4  Strategy Abstract describes the data, the conditions, any enrichment and how false positives are
+    kept down, and matches the rule.
+D5  Technical Context lets a responder judge an alert without the author.
+D6  Blind Spots and Assumptions gives an assumption for every constant and names the real ways the
+    detection can miss.
+D7  False Positives describes each kind of benign match so an analyst can recognise it from the alert,
+    and any exclusion in the rule covers exactly what the section describes.
+D8  Validation describes tests someone else could repeat, with their results (see E3).
+D9  Priority gives criteria for the levels, and the rule's level matches the default it describes.
+D10 Response gives first steps in order, with whom to contact and when to escalate.
+D11 the rule's title and description agree with the Goal.
+
+Part R. Release
+R1  a release plan exists or is asked for: staging, a trial period with measures and exit criteria,
+    and a rollback (if none was given to you, write what you would require).
+
+Decision (Lesson S05-L03)
+- APPROVE: no must-fix comment.
+- REQUEST CHANGES: at least one must-fix comment.
+Label each FAIL as must fix (it affects what the rule selects, whether it can be trusted, or the bank's
+policy) or suggestion (an improvement the author may take or leave).

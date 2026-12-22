@@ -1,0 +1,277 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 05 — A documented Sigma rule and a rule review | DE 101</title><meta name="description" content="Session 05: Detection as Code"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/05-detection-as-code/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 05: Detection as Code</p><h1>Lab 05 — A documented Sigma rule and a rule review</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/05-detection-as-code/files/gmb-windows-security.csv" download>Lab 05: Gulf Meridian Bank Windows Security events, 17 November 2026 (CSV)</a></li><li><a href="../sessions/05-detection-as-code/files/gmb-windows-security.json" download>Lab 05: Gulf Meridian Bank Windows Security events, 17 November 2026 (JSON lines)</a></li><li><a href="../sessions/05-detection-as-code/files/gmb-sysmon.csv" download>Lab 05: Gulf Meridian Bank Sysmon process creation events, 17 November 2026 (CSV)</a></li><li><a href="../sessions/05-detection-as-code/files/gmb-sysmon.json" download>Lab 05: Gulf Meridian Bank Sysmon process creation events, 17 November 2026 (JSON lines)</a></li><li><a href="../sessions/05-detection-as-code/files/sigma-rule-template.txt" download>Lab 05: Sigma rule template (text)</a></li><li><a href="../sessions/05-detection-as-code/files/ads-template.txt" download>Lab 05: ADS documentation template, nine sections (text)</a></li><li><a href="../sessions/05-detection-as-code/files/review-checklist.txt" download>Lab 05: detection review checklist (text)</a></li><li><a href="../sessions/05-detection-as-code/files/pr-review-template.txt" download>Lab 05: pull-request review template (text)</a></li><li><a href="../sessions/05-detection-as-code/files/sample-a-rule.txt" download>Lab 05: review sample A, Sigma rule (text)</a></li><li><a href="../sessions/05-detection-as-code/files/sample-a-ads.txt" download>Lab 05: review sample A, ADS documentation (text)</a></li><li><a href="../sessions/05-detection-as-code/files/sample-b-rule.txt" download>Lab 05: review sample B, Sigma rule (text)</a></li><li><a href="../sessions/05-detection-as-code/files/sample-b-ads.txt" download>Lab 05: review sample B, ADS documentation (text)</a></li><li><a href="../sessions/05-detection-as-code/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this lab you will be able to:</p>
+<ul>
+<li><strong>DE101-S05-O1</strong> Write a rule in Sigma and explain what
+converts cleanly to a SIEM query and what does not.</li>
+<li><strong>DE101-S05-O2</strong> Document a detection using a
+structured format (goal, categorisation, strategy, technical context,
+blind spots, false positives, validation, response).</li>
+<li><strong>DE101-S05-O3</strong> Use Git for detections: branches, pull
+requests, review checklists, history. This lab practises them on the
+files, without Git: you name the branch a change should come from,
+review it with the checklist, write the review as pull-request comments
+tied to line numbers with a decision, and write the commit message for
+the fix.</li>
+</ul>
+<p>Time: about 60 minutes of work in class, followed by a 10-minute
+debrief. In class you write the rule and the ADS document and start your
+review; you <strong>finish the review as homework</strong> and give it
+to the author before Session 06. On your own, allow about 3 hours,
+because you review both samples (Task 6). No SIEM, no Git and no
+software beyond a text editor and a spreadsheet is needed.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Gulf Meridian Bank is a fictional UAE bank. Its SOC lead, Karim
+Nassar, has decided that every detection the team runs will move into
+the bank's detection repository, <code>gmb-detections</code>, as a Sigma
+rule with an ADS document beside it, and that nothing enters the
+repository without a review against the team's checklist. Two of the
+detections written in Session 04's lab go first.</p>
+<p>You are one of the bank's detection engineers. You will take
+<strong>one</strong> of the two detections below, write it as a Sigma
+rule that meets the bank's metadata policy, check it against the
+specification and against the bank's data, and document it in all nine
+sections of the ADS framework. Then you will act as the reviewer for
+someone else's rule and document: work through the checklist, check what
+you can against the data, and write a pull-request review with
+line-by-line comments, a decision and the commit message for the
+fix.</p>
+<h2 id="before-you-start">Before you start</h2>
+<p><strong>Files.</strong> Download these from this lesson's
+resources.</p>
+<ul>
+<li><code>gmb-windows-security.csv</code> and
+<code>gmb-windows-security.json</code>: Windows Security events 4624 (an
+account was successfully logged on), 4625 (an account failed to log on)
+and 4697 (a service was installed in the system), from Session 04.</li>
+<li><code>gmb-sysmon.csv</code> and <code>gmb-sysmon.json</code>: Sysmon
+event 1 (process creation), from Session 04.</li>
+<li><code>sigma-rule-template.txt</code>: the Sigma rule template for
+this lab.</li>
+<li><code>ads-template.txt</code>: the nine ADS section headings, in
+Palantir's names and order, with this course's prompts.</li>
+<li><code>review-checklist.txt</code>: the bank's review checklist, in
+five parts, and the two decisions.</li>
+<li><code>pr-review-template.txt</code>: the template for your
+pull-request review.</li>
+<li><code>sample-a-rule.txt</code>, <code>sample-a-ads.txt</code>,
+<code>sample-b-rule.txt</code>, <code>sample-b-ads.txt</code>: two rules
+with their ADS documents, submitted for review by the bank's team, for
+learners who review a sample instead of a peer's rule (Task 6).</li>
+</ul>
+<p>The CSV and JSON lines files of a set hold the same events with the
+same <code>event_id</code> values; use whichever suits your tool. They
+are the same files as in Session 04.</p>
+<p><strong>Time window.</strong> The files cover 17 November 2026 from
+00:00:00 UTC up to, but not including, 18 November 2026 00:00:00 UTC.
+Every time is UTC, in the <code>timestamp_utc</code> column, written
+<code>YYYY-MM-DD HH:MM:SS</code>.</p>
+<p><strong>Columns.</strong> <code>event_id</code> is the course's id
+for one event, such as <code>GMB-SEC-000123</code>;
+<code>windows_event_code</code> is the Windows event number;
+<code>host</code> is the computer that logged the event. The other
+columns are named as in Microsoft's documentation for each event, for
+example <code>TargetUserName</code>, <code>IpAddress</code>,
+<code>LogonType</code>, <code>ServiceName</code> and
+<code>ServiceFileName</code> in the Security file, and
+<code>Image</code>, <code>CommandLine</code>, <code>User</code> and
+<code>ParentImage</code> in the Sysmon file. A column that does not
+apply to an event is empty, and some fields hold <code>-</code> where
+there is no value. In a Sigma rule, write <code>EventID</code> for the
+Windows event number; it corresponds to <code>windows_event_code</code>.
+Every other field name must be a column name exactly as the header row
+writes it.</p>
+<p><strong>Method without a SIEM.</strong> As in Session 04: open the
+CSV in a spreadsheet, freeze the header row and turn on filters. To
+check a rule against the data, apply each part of its
+<code>detection</code> section as a filter: each selection keeps rows,
+each filter removes rows, and the condition says how they combine. Sigma
+matches text values without regard to letter case; check how your
+spreadsheet's filters treat case, as Session 04's lab showed, and add a
+helper column with a <code>LOWER</code> function if you need one. For a
+rule with a regular expression, filter the column for text containing
+the expression's fixed part (for example, contains <code>-enc</code>),
+then read each remaining row against the expression. For a rule with a
+case-sensitive modifier, compare the value exactly, letter case
+included.</p>
+<p><strong>Bank facts for your documentation.</strong> From the bank's
+records, for the Technical Context and Blind Spots sections:</p>
+<ul>
+<li>Sysmon runs on the 1,240 workstations of the head office workstation
+group (both main sites) and on 38 core data centre servers and the 6
+domain controllers. The 610 branch workstations do not run it yet.</li>
+<li>Event 4697 is written by the domain controllers, by all 420 member
+servers (the 40 head office servers built from one image only since 9
+November 2026), and by workstations.</li>
+<li>Addresses: the data centre servers in the course files have
+addresses <code>10.10.0.x</code>; Dubai main office workstations are
+<code>10.20.1.x</code> (GMB-WKS-DXB-001 is <code>10.20.1.11</code>); Abu
+Dhabi head office workstations are <code>10.30.1.x</code>; remote access
+VPN users are in <code>10.99.0.0/16</code>.</li>
+</ul>
+<p><strong>The two detections you may choose from.</strong> These are
+the bank's rules, exactly as Session 04's lab stated them. Your Sigma
+rule must implement the one you choose as written.</p>
+<p><em>Choice 1: encoded PowerShell outside the deployment agent</em>
+(Sysmon file). Detect a process start (Sysmon event 1) where all three
+of these hold:</p>
+<ul>
+<li><strong>The program is PowerShell</strong>: the file name at the end
+of <code>Image</code> (after the last backslash) is
+<code>powershell.exe</code> or <code>pwsh.exe</code>, in any letter
+case.</li>
+<li><strong>The command line uses the encoded-command
+parameter</strong>: a word in <code>CommandLine</code> (words are
+separated by spaces; ignore double quotes) is
+<code>-EncodedCommand</code> or any shortened form of it from
+<code>-enc</code> upwards, in any letter case. So <code>-enc</code>,
+<code>-enco</code>, <code>-encod</code> and so on up to
+<code>-encodedcommand</code> all count; a word that starts
+<code>-enc</code> but then differs from <code>-encodedcommand</code>, or
+a word shorter than <code>-enc</code>, does not.</li>
+<li><strong>The parent is not the approved agent</strong>:
+<code>ParentImage</code> is not exactly
+<code>C:\Program Files\Meridian\DeployAgent\mdagent.exe</code>, compared
+without regard to letter case. That full path is the only approved
+source of encoded commands at the bank.</li>
+</ul>
+<p><em>Choice 2: new service outside the approved folders</em> (Security
+file). Detect a new service (event 4697) whose
+<code>ServiceFileName</code> does not start with one of the approved
+folders: <code>C:\Windows\</code>, <code>C:\Program Files\</code> or
+<code>C:\Program Files (x86)\</code>. Ignore a leading double quote at
+the start of <code>ServiceFileName</code>, and ignore letter case.</p>
+<p>Session 04's third detection, a successful logon after repeated
+failures, is not offered here: its "followed by" step needs a
+correlation rule, and whether such a rule matches its goal depends on
+how a converter builds the time window (Lesson S05-L01), which a
+reviewer cannot check from the files.</p>
+<p><strong>The bank's metadata policy</strong> (Lesson S05-L04). Every
+rule in <code>gmb-detections</code> carries: an <code>id</code> that is
+a new version 4 UUID; a specific <code>title</code>; a
+<code>description</code>; <code>status: experimental</code> for a new
+rule (<code>stable</code> only after a completed trial);
+<code>author</code>; <code>date</code> as <code>YYYY-MM-DD</code>;
+<code>tags</code> with one ATT&amp;CK tactic and at least one technique;
+a <code>level</code>; at least one real entry under
+<code>falsepositives</code>; positive and negative tests; and an ADS
+document with all nine sections, none empty. For a correlation, these
+fields go on the correlation rule; base rules carry title, id or name,
+logsource and detection only.</p>
+<h2 id="tasks">Tasks</h2>
+<h3 id="part-a-write-and-document-the-rule">Part A: write and document
+the rule</h3>
+<ol type="1">
+<li><strong>Choose</strong> Choice 1 or Choice 2 and write its name at
+the top of your submission. In a class, try to make sure both choices
+are taken, so that reviewers see a detection they did not write.</li>
+<li><strong>Write the Sigma rule</strong> from
+<code>sigma-rule-template.txt</code>. It must implement the bank's rule
+exactly as stated above and meet the metadata policy. If any part of the
+bank's rule cannot be expressed exactly, or depends on how a converter
+or backend treats it (for example a regular expression, or quote
+handling at the start of a value), say so in the
+<code>description</code>.</li>
+<li><strong>Check the rule against the specification</strong> yourself,
+using Part F of <code>review-checklist.txt</code>. Fix what fails.</li>
+<li><strong>Check the rule against the data</strong> with the method
+above: apply its selections and filters to the right course file and
+count the events it selects. Then read the events it removed that come
+closest to matching, and confirm each is removed for the reason the
+bank's rule gives. Write down the count.</li>
+<li><strong>Write the ADS document</strong> from
+<code>ads-template.txt</code>: all nine sections, Goal, Categorization,
+Strategy Abstract, Technical Context, Blind Spots and Assumptions, False
+Positives, Validation, Priority and Response. Give an assumption for
+every constant in your rule. In Validation, give a positive test and a
+negative test that someone could repeat on a bank system, and the count
+your rule selected on the course files (the count only, no
+<code>event_id</code> values).</li>
+</ol>
+<h3 id="part-b-review-another-rule">Part B: review another rule</h3>
+<ol start="6" type="1">
+<li><strong>Get a rule to review.</strong> In class, swap your rule and
+ADS document with another learner, preferably one who took the other
+choice. Review a sample instead of a peer's rule if you have no peer, or
+if you have not yet submitted Lab 04 (your own rule may still be
+reviewed by others): <code>sample-a-rule.txt</code> with
+<code>sample-a-ads.txt</code>, or <code>sample-b-rule.txt</code> with
+<code>sample-b-ads.txt</code>. If you are working on your own, outside a
+class, review <strong>both</strong> samples. Each sample's ADS document
+states its goal; check the rule against the course file that goal
+needs.</li>
+<li><strong>Work through the checklist.</strong> Mark every item of
+<code>review-checklist.txt</code> PASS, FAIL or N/A, with a note for
+each FAIL. For item L4, apply the reviewed rule's selections and
+filters, combined as its condition says, to the course file it should
+read; write the count you get and whether it fits the rule's Goal.</li>
+<li><strong>Write the pull-request review</strong> with
+<code>pr-review-template.txt</code>: the branch name the change should
+come from, by the naming rule in Lesson S05-L03; one comment for each
+finding, tied to the file and line number, labelled must fix or
+suggestion, with its checklist item; the decision, approve or request
+changes; the change the author should make first; and the commit message
+the author should use for the fix.</li>
+<li><strong>Give the review to the author</strong> (homework, before
+Session 06) and read the one you receive. You do not have to change your
+own rule for this lab, but note in one or two sentences which comment
+you agree with and which, if any, you would challenge.</li>
+</ol>
+<h2 id="what-to-submit">What to submit</h2>
+<p><strong>The limit.</strong> One answer holds at most 20,000
+characters, counting spaces and line ends, and no attachment. Text
+beyond that is lost, and you may see no warning. Keep yours under
+18,000.</p>
+<p>Submit one answer through the practical "Lab 05 deliverable" on the
+platform, with three parts:</p>
+<ol type="1">
+<li><strong>Your Sigma rule</strong>, copied from your filled-in
+template, with the name of the choice you took.</li>
+<li><strong>Its ADS documentation</strong>, with all nine sections.</li>
+<li><strong>Your pull-request review</strong> of another rule: whose
+rule it was (the learner's name, or Sample A or Sample B); your
+completed checklist as one line for each item (its code and PASS, FAIL
+or N/A, with a note for each FAIL; do not paste the item texts); and
+your filled-in <code>pr-review-template.txt</code> (branch name,
+line-numbered comments, the L4 count, the decision, the first change and
+the commit message for the fix). If you reviewed another learner's rule,
+paste their rule and document, with line numbers, above your review. If
+you worked on your own, include a review of each sample.</li>
+</ol>
+<p>Nothing in the submission depends on Splunk, Git or any conversion
+tool.</p>
+<h2 id="if-you-have-splunk">If you have Splunk</h2>
+<p>This section is optional. The answers are the same whichever path you
+use, and no mark depends on it.</p>
+<ul>
+<li>If you load the course files into Splunk as Session 04's lab
+described (index <code>de101</code>, source types
+<code>de101:security</code> and <code>de101:sysmon</code>, which are
+course names), you can also write your rule's SPL and compare its result
+with your spreadsheet count. If they differ, treat the difference as a
+finding and work out which one applied the bank's rule correctly.</li>
+<li>If you want to try converting your rule, Lesson S05-L01 lists
+sigma-cli's documented steps. A converted query is a starting point to
+read, not an answer: compare it line by line with your rule, note every
+difference, and say in your rule's <code>description</code> anything
+that did not convert as you meant. The course's own conversion run did
+not add any condition for a <code>process_creation</code> log source,
+for example.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+<li><em>Sigma modifiers appendix</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md</a></li>
+<li><em>Alerting and Detection Strategies Framework</em>, Palantir
+Technologies (GitHub): <a
+href="https://github.com/palantir/alerting-detection-strategy-framework">https://github.com/palantir/alerting-detection-strategy-framework</a></li>
+<li><em>4697(S): A service was installed in the system</em>, Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697</a></li>
+<li><em>Sysmon</em>, Microsoft Sysinternals: <a
+href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon</a></li>
+<li><em>sigma-cli</em> README, SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-cli">https://github.com/SigmaHQ/sigma-cli</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S05-L05.html">← S05-L05 — Planning a release: staging, trial and rollback</a><a href="S06-L01.html">S06-L01 — Execution and defence evasion on the endpoint →</a></nav></main></body></html>

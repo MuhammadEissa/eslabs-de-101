@@ -1,0 +1,46 @@
+# DE 101 capstone: Sigma rule template (Sigma and Sigma correlation specifications v2.1.0).
+# Replace every <...> and delete the lines that you do not need, with every line that starts with #.
+# This form indents with 2 spaces to save room; Session 05's uses 4. Both are valid. Never use tabs. In your own repository a rule also carries id, status, description, author, date,
+# tags and falsepositives. In the pack, leave them out: the record around the rule already says these things.
+# Field names: use the column names of the course files exactly as written. Use EventID for the Windows event
+# number (the column windows_event_code). These names would need a field mapping in a real pipeline.
+# logsource, one of (the course's choice for these files):
+#   program starts (anh-process)      category: process_creation   product: windows
+#   server logons (anh-logon)         product: windows             service: security
+#   cloud sign-ins (anh-signin)       product: azure               service: signinlogs
+#   Microsoft 365 audit               product: m365                service: audit
+#   AWS CloudTrail                    product: aws                 service: cloudtrail
+# Values match case-insensitively by default. Put values with backslashes in single quotes.
+# Modifiers: |startswith, |endswith, |contains, |contains|all, |exists, and |fieldref, which compares the field with
+# another field of the same event. Conditions: and, or, not, 1 of filter_*.
+# If the detection counts or combines events, keep both documents: the base rule and the correlation rule after
+# the line with three dashes. If it judges single events, delete that line and everything below it, and add
+# "level:" to the first document.
+# Correlation types: event_count (how many events), value_count (how many different values of a field),
+# temporal (all named rules, any order), temporal_ordered (all named rules, in the order listed).
+# value_count needs the "field" line under "condition". The other three types do not use it: delete it there.
+# If the rule selects something other than your SPL, add a "description:" line that says what it selects instead.
+title: <what the base rule selects>
+name: <short_name_with_underscores>
+logsource:
+  product: <product>
+  service: <service>
+detection:
+  selection:
+    <FieldName>|<modifier>: '<value>'
+  filter_<name of the activity>:
+    <FieldName>: '<value>'
+  condition: selection and not 1 of filter_*
+---
+title: <what the detection raises>
+correlation:
+  type: <event_count, value_count, temporal or temporal_ordered>
+  rules:
+    - <short_name_with_underscores>
+  group-by:
+    - <FieldName>
+  timespan: <for example 10m>
+  condition:
+    field: <only for value_count, the field whose different values are counted>
+    gte: <number>
+level: <informational, low, medium, high or critical>

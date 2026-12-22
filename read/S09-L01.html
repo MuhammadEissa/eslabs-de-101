@@ -1,0 +1,628 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S09-L01 — Correlating weak signals across sources | DE 101</title><meta name="description" content="Session 09: Correlation, Risk and Anomaly Detection"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/09-correlation-risk-and-anomaly-detection/S09-L01-correlating-weak-signals-across-sources.md">View on GitHub</a></div></div><main><p class="ses">Session 09: Correlation, Risk and Anomaly Detection</p><h1>S09-L01 — Correlating weak signals across sources</h1><h2 id="overview">Overview</h2>
+<p>Many steps of an intrusion look like ordinary work when you see them
+one at a time. A user encrypts a folder; a workstation uploads a few
+megabytes; somebody logs on early. This lesson shows how to join such
+events into one detection: which field ties them together, what order
+they must come in, how far apart they may be, and what each choice lets
+through.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S09-O1</strong> Combine weak signals into a sequence
+or correlation detection across sources</li>
+</ul>
+<h2 id="1-weak-signals-and-why-one-event-is-sometimes-not-enough">1.
+Weak signals, and why one event is sometimes not enough</h2>
+<p>Every detection in Sessions 04 to 07 had the same basic shape. It
+read one source and asked one question about it: does this event, or
+this count of events, look like the behaviour we want to find? That
+shape works when the behaviour leaves at least one event that is unusual
+by itself, such as an access key created for somebody else.</p>
+<p>Some behaviours leave no such event. Think about an attacker who has
+taken over a workstation and wants to steal a folder of documents. They
+compress and encrypt the folder with the bank's own archiving program.
+Then they upload the archive to a file-sharing site. The archiver is
+approved software and many people use it. Uploads to outside sites
+happen all day. An alert on either event would be closed as normal, and
+usually correctly.</p>
+<p>A <strong>weak signal</strong> is an event or alert that is
+consistent with an attack but far more often has an ordinary cause. Weak
+signals are not useless. Each one carries a little information, and the
+information adds up when the signals belong to the same story. The skill
+in this session is to add them up in a way that an analyst can
+check.</p>
+<p>There are two main ways to do it, and this session teaches both:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Approach</th>
+<th>Question it asks</th>
+<th>Works on</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Correlation detection</strong></td>
+<td>Did these particular events happen together, on the same host or
+account, close in time?</td>
+<td>Events, from one or several sources</td>
+<td>This one</td>
+</tr>
+<tr class="even">
+<td><strong>Risk-based alerting</strong></td>
+<td>Has this host or account collected enough different alerts?</td>
+<td>The alerts of other detections</td>
+<td>S09-L02</td>
+</tr>
+</tbody>
+</table></div>
+<p>Splunk's Search Manual describes the first idea in one line: "Event
+correlation is finding relationships between seemingly unrelated events
+in data from multiple sources". When the order of the events matters as
+well, this course calls the result a <strong>sequence
+detection</strong>: first A, then B, on the same entity, within a set
+time.</p>
+<p>ATT&amp;CK's own analytics often describe behaviour this way. Its
+strategy for archiving with a utility, DET0298, has a Windows analytic,
+AN0831, that "Correlates suspicious process creation events with
+command-line arguments for compression/encoding, followed by creation of
+archive files". Its strategy for exfiltration over a web service,
+DET0548, has a Linux analytic, AN1512, that looks for an "abnormal
+sequence of file archival followed by encrypted uploads to external web
+services". Neither strategy lists a web proxy log, and DET0298's Windows
+analytic lists Security event 4688 rather than Sysmon for process
+creation, so the two sources used in this lesson are the course's
+choice. Nor does either tell you which field to join on in your SIEM,
+how long to wait, or which uploads to ignore. Those are the detection
+engineer's decisions, and they are the subject of this lesson.</p>
+<h2 id="2-the-join-key-what-ties-the-events-together">2. The join key:
+what ties the events together</h2>
+<p>Two events belong to one story only if something connects them. The
+field that connects them is the <strong>join key</strong>. Choosing it
+is the most important decision in a correlation, because it decides both
+what you will catch and what you will wrongly put together.</p>
+<p>Common join keys, and what each one assumes:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Join key</th>
+<th>Good when</th>
+<th>Breaks when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Host name</td>
+<td>Both sources name the machine, and the machine has one user at a
+time</td>
+<td>The machine is shared, such as a terminal server or a jump host, or
+the attacker moves to another machine</td>
+</tr>
+<tr class="even">
+<td>User name</td>
+<td>The attacker uses one account in several places</td>
+<td>One of the steps runs under the computer's own account, or the
+attacker changes account</td>
+</tr>
+<tr class="odd">
+<td>IP address</td>
+<td>One source has only an address, such as a firewall log</td>
+<td>Addresses are handed out again to another machine, or many machines
+share one address behind a proxy or a VPN gateway</td>
+</tr>
+<tr class="even">
+<td>Session identifier, such as a logon ID</td>
+<td>You need certainty that one session did both</td>
+<td>The identifier exists in only one source, which is usual</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three practical checks come before you write any logic.</p>
+<p><strong>Does the same thing have the same name in both
+sources?</strong> One source may write <code>GMB-WKS-DXB-021</code>,
+another <code>gmb-wks-dxb-021.gmb.example.com</code>. One may write a
+user as <code>hr.officer01</code>, another as
+<code>GMB\hr.officer01</code> or as an email address. A join on two
+spellings finds nothing, and it finds nothing silently. Bring both to
+one form first, as Session 03 taught for normalisation, and prove it
+with one host you know is in both.</p>
+<p><strong>Is the key present in every event you need?</strong> A
+program that runs as a service often reaches the proxy under the
+computer account, or with no user name at all. If you join on the user,
+that step disappears from the story. If you join on the host, you keep
+it.</p>
+<p><strong>Can one key value belong to several people at once?</strong>
+On a remote desktop server, thirty people share one host name. Joining
+on the host there will pair one person's archive with another person's
+upload. For such servers, join on host and user together, and accept
+that you lose the steps that name no user.</p>
+<p>There is no key that is right everywhere. State the one you chose,
+and state what it loses, in the detection's documentation.</p>
+<h2 id="3-order-and-time">3. Order and time</h2>
+<p>After the key, two more decisions remain: must the events come in a
+set order, and how far apart may they be?</p>
+<h3 id="order">Order</h3>
+<p>Order is a cheap and powerful condition. An upload that comes before
+the archive was created cannot have contained that archive. Asking for
+the right order removes about half of the pairs that fall together by
+chance, if chance alone put them there, because a random pair is as
+likely to be one way round as the other.</p>
+<p>Order needs clocks you can trust. If the endpoint and the proxy
+disagree by two minutes, a real pair that happened thirty seconds apart
+can appear reversed. Session 03 treated clock error as a data quality
+problem. Here it becomes a detection problem. If you know your sources
+can disagree by a small amount, either allow for it in the condition, or
+write it down as a blind spot.</p>
+<p>Do not add an order that the behaviour does not require. If an
+attacker can do two steps either way round, a rule that insists on one
+order misses half of the ways to do it.</p>
+<h3 id="time">Time</h3>
+<p>The <strong>time window</strong> of a correlation says how long after
+the first event the second one still counts. A longer window catches a
+slower attacker and also collects more chance pairs. If uploads arrive
+on a workstation at a steady rate, doubling the window roughly doubles
+the number of innocent pairs. So the window is a cost decision as well
+as a detection decision, and it needs the same evidence as any other
+constant.</p>
+<p>Two ways of measuring the window are common, and they do not give the
+same result.</p>
+<ul>
+<li><strong>Measured from the first event.</strong> For each archive,
+look at the next 60 minutes. A pair 27 minutes apart always counts,
+whatever the clock says.</li>
+<li><strong>Fixed buckets.</strong> Cut the day into hours and ask for
+both events inside one hour. This is a <strong>fixed bucket</strong>,
+and Lesson S04-L01 showed its weakness: a pair 27 minutes apart is split
+if the hour changes between the two events.</li>
+</ul>
+<p>For a sequence, measure from the first event whenever your tool
+allows it.</p>
+<h3 id="late-events">Late events</h3>
+<p>Sources do not arrive in your SIEM at the same speed. Suppose the
+endpoint's events arrive within a minute and the proxy's events take up
+to five. A scheduled search that runs at 10:00 and reads up to 10:00 may
+see an archive at 09:50 and not yet see the upload at 09:58. If the next
+run starts reading at 10:00, that pair is never seen together.</p>
+<p>The usual cure has two parts. Read a range that is longer than the
+time between runs, by at least the correlation window plus the slowest
+source's normal delay. Then suppress repeats, because the same pair will
+now appear in more than one run. With a 60-minute window, a source up to
+5 minutes late and a search every 15 minutes, each run needs to look
+back at least 60 + 5 + 15 = 80 minutes. A shorter look-back quietly
+loses the slowest pairs.</p>
+<h2 id="4-writing-it-down-spl-and-sigma">4. Writing it down: SPL and
+Sigma</h2>
+<h3 id="in-spl">In SPL</h3>
+<p>Splunk has several commands that can relate events. Its Search Manual
+gives clear general advice: in most cases "you can accomplish more with
+the stats command or the transaction command; and these are recommended
+over using the join and append commands." The choices look like
+this:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>What Splunk's documentation says it does</th>
+<th>Use in a correlation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>stats</code></td>
+<td>Calculates statistics on events grouped by one or more fields and
+discards the events</td>
+<td>Did host X have at least one A and at least one B in the window?
+Fast, but it does not check pairs</td>
+</tr>
+<tr class="even">
+<td><code>streamstats</code></td>
+<td>"Adds cumulative summary statistics to all search results in a
+streaming manner."</td>
+<td>For each event, remember the last A seen so far on the same host.
+Suits "A, then B within N minutes"</td>
+</tr>
+<tr class="odd">
+<td><code>transaction</code></td>
+<td>Finds groups of events "that meet various constraints", such as
+<code>maxspan</code>, <code>startswith</code> and
+<code>endswith</code></td>
+<td>Groups the raw events of one activity. Keeps their text, and costs
+more</td>
+</tr>
+</tbody>
+</table></div>
+<p>Splunk's page <em>About transactions</em> says when
+<code>transaction</code> is the right tool: when an identifier is
+reused, so that time or a marker must separate one group from the next,
+or when you want to read the raw events together. "In other cases, it's
+usually better to use the stats command, which performs more
+efficiently, especially in a distributed environment." The command's
+reference page adds a detail that catches people: events "must be sorted
+in descending chronological order" before <code>maxspan</code> is
+used.</p>
+<p>This lesson's worked detection uses <code>streamstats</code>, because
+the question is "what was the last archive on this host before this
+upload?" <code>streamstats</code> and <code>transaction</code> both
+depend on the order in which they receive events (a plain count or sum
+in <code>stats</code> does not), so the search sorts them explicitly.
+Splunk's page for the event order functions warns that the order in
+which events are seen "is not necessarily chronological order."</p>
+<h3 id="in-sigma">In Sigma</h3>
+<p>A single Sigma rule describes one event. To relate events you write
+one rule for each step and then a <strong>correlation rule</strong> that
+refers to them, as you did for counting in Session 04. The Sigma
+correlation specification (v2.1.0) has two types for this job:</p>
+<ul>
+<li><code>temporal</code>: all the referenced rules must match within
+the <code>timespan</code>, with the same value in the
+<code>group-by</code> fields, in any order.</li>
+<li><code>temporal_ordered</code>: the same, and the events must also
+"appear in the order provided", that is, the order in which the rules
+are listed.</li>
+</ul>
+<p>The specification also explains why this is useful for weak signals.
+Correlation lets you give single hits "a low or informational severity"
+and raise it "to higher levels in case of correlating appearances of
+events". The parts stay quiet; the combination speaks.</p>
+<p>One practical problem is that the two sources may use different field
+names for the same thing, for example <code>host</code> in one and
+<code>src_host</code> in the other. The specification provides
+<code>aliases</code> for this: a name you define in the correlation,
+mapped to a different field in each referenced rule. In this session's
+sample file both sources already use <code>host</code>, so no alias is
+needed.</p>
+<h2 id="5-when-a-sequence-is-the-right-tool-and-when-it-is-not">5. When
+a sequence is the right tool, and when it is not</h2>
+<p>A sequence detection is precise. It says "these two things, in this
+order, here". That is its strength, and its weakness too: an attacker
+who does the steps differently is not seen. Before you write one,
+ask:</p>
+<ol type="1">
+<li><strong>Do the steps depend on each other?</strong> Archiving before
+uploading is close to necessary when stealing many files. A remote
+desktop connection before a scheduled task is only one way of doing
+things. Sequences built on necessary steps last longer.</li>
+<li><strong>Do all the sources exist, on all the hosts?</strong> A
+sequence over two sources covers only the hosts that send both. If
+Sysmon runs on 60 per cent of the workstations, the detection's coverage
+is at most 60 per cent, however good the proxy log is.</li>
+<li><strong>Is there a single event that would do?</strong> If one step
+is already unusual enough, detect that step. Two conditions joined
+together can only match less often than either one alone.</li>
+<li><strong>Can you name the steps in advance?</strong> If you cannot
+say which signals will come, or in what order, but you expect several,
+use the accumulation approach in the next lesson.</li>
+</ol>
+<p>Put the other way round: use a sequence when you know the story, and
+use risk when you only know that a story is likely to have several
+chapters.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice files being collected into an encrypted archive on a
+workstation and then sent out: an encrypted archive is created with the
+bank's archiving program, and within an hour the same host sends an
+upload to a destination that is not on the bank's allow-list. The two
+behaviours are T1560.001 Archive Collected Data: Archive via Utility
+(Collection) and T1567 Exfiltration Over Web Service (Exfiltration).</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p><code>gmb9-sequence-sample</code>, a sample of Gulf Meridian Bank's
+own endpoint and proxy events for Tuesday 19 January 2027: 73 rows, of
+which 29 are program starts from Sysmon (<code>source</code> is
+<code>sysmon</code>) and 44 are web requests from the proxy
+(<code>source</code> is <code>proxy</code>). Fields used:
+<code>timestamp_utc</code>, <code>source</code>, <code>host</code>,
+<code>user</code>, <code>image</code> and <code>command_line</code> for
+program starts, and <code>method</code>, <code>dest_host</code> and
+<code>bytes_out</code> for web requests.</p>
+<p><code>bytes_out</code> deserves a word. Session 03 found that the
+bank's SIEM recorded zero in this field for every proxy event. The
+parser was corrected on 11 January 2027 under change CHG-2027-0007, so a
+detection that depends on upload size can now work in the SIEM as well
+as on exported files.</p>
+<p>The archiver is <code>gmb-archiver.exe</code>, approved software in
+the bank's Program Files folder. Its <code>-encrypt</code> switch
+creates an encrypted archive.</p>
+<h3 id="logic">Logic</h3>
+<p>A pair is one program start of <code>gmb-archiver.exe</code> and one
+web request with method <code>POST</code>. It matches when all six of
+these hold:</p>
+<ol type="1">
+<li>the program start has <code>-encrypt</code> in its command
+line;</li>
+<li>the request's <code>bytes_out</code> is 1,000,000 or more;</li>
+<li>the request's destination is not one of the bank's five allow-listed
+destinations;</li>
+<li>both events are on the <strong>same host</strong>;</li>
+<li>the request comes <strong>at or after</strong> the program
+start;</li>
+<li>it comes <strong>no more than 60 minutes</strong> after it.</li>
+</ol>
+<pre class="spl"><code>index=de101 sourcetype=de101:sequence
+| eval step=case(
+    source_kind=&quot;sysmon&quot; AND like(lower(image), &quot;%gmb-archiver.exe&quot;) AND like(command_line, &quot;%-encrypt%&quot;), &quot;archive&quot;,
+    source_kind=&quot;proxy&quot; AND method=&quot;POST&quot; AND bytes_out&gt;=1000000 AND NOT in(dest_host, &quot;updates.endpoint-av.example.net&quot;, &quot;feed.patchvendor.example.net&quot;, &quot;mail.gmb.example.com&quot;, &quot;files.gmb-partner.example.com&quot;, &quot;reporting.regulator-gw.example.org&quot;), &quot;upload&quot;)
+| where isnotnull(step)
+| eval archive_time=if(step=&quot;archive&quot;, _time, null()), archive_id=if(step=&quot;archive&quot;, event_id, null())
+| sort 0 _time
+| streamstats last(archive_time) as archive_time last(archive_id) as archive_id by host
+| where step=&quot;upload&quot; AND _time-archive_time&lt;=3600
+| eval minutes_apart=round((_time-archive_time)/60, 1), severity=&quot;high&quot;, mitre_technique=&quot;T1560.001, T1567&quot;
+| table _time event_id archive_id minutes_apart host user dest_host bytes_out severity mitre_technique</code></pre>
+<p>Read it from the top. The first <code>eval</code> labels each event
+as step one, step two or neither. The next lines keep the labelled
+events, copy the time and id of each archive into fields of their own,
+and put everything in time order. <code>streamstats</code> then carries
+the most recent archive on each host forward, so that every upload knows
+which archive came before it. The last <code>where</code> keeps uploads
+within an hour of that archive.</p>
+<p>Two cautions. The course file's column <code>source</code> is renamed
+<code>source_kind</code> when it is loaded, because <code>source</code>
+already has a meaning in Splunk. And the search relies on
+<code>streamstats last()</code> passing over the events where
+<code>archive_time</code> is empty. Splunk's page does not spell that
+out, so test it on a small sample before you trust it.</p>
+<p>Applied to the course file (worked out from the CSV with a script,
+not run in Splunk), six program starts meet condition 1 and five uploads
+meet conditions 2 and 3. They form <strong>one</strong> matching pair:
+<code>GMB9-SEQ-000035</code>, an encrypted archive created at 08:14:22
+on <code>GMB-WKS-AUH-039</code>, and <code>GMB9-SEQ-000039</code>, an
+upload of 3,218,840 bytes to <code>share.filedrop.example.com</code>
+from the same host at 08:41:09, just under 27 minutes later.</p>
+<p>Now look at what would have happened without each condition. In this
+file, removing any one of them gives two pairs instead of one. The extra
+pair is different every time:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Condition removed</th>
+<th>The extra pair</th>
+<th>Why it is a look-alike</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>-encrypt</code></td>
+<td>An ordinary, unencrypted archive, then an upload 14 minutes
+later</td>
+<td>Everyday compression of a folder of photos</td>
+</tr>
+<tr class="even">
+<td>1,000,000 bytes</td>
+<td>An encrypted archive, then a 240,318-byte upload to a survey tool 11
+minutes later</td>
+<td>Smaller than the size the requirement asks for; probably a form</td>
+</tr>
+<tr class="odd">
+<td>Allow-list</td>
+<td>An encrypted archive, then a 6.9 MB upload to the partner file
+exchange 13 minutes later</td>
+<td>The approved way to send files to a partner</td>
+</tr>
+<tr class="even">
+<td>Order</td>
+<td>An upload, then an encrypted archive 22 minutes later</td>
+<td>The archive did not exist when the upload was made</td>
+</tr>
+<tr class="odd">
+<td>60 minutes</td>
+<td>An encrypted archive, then an upload 107 minutes later</td>
+<td>Possibly related, but the window has to stop somewhere</td>
+</tr>
+<tr class="even">
+<td>Same host</td>
+<td>One person's archive, then a colleague's upload from another host 16
+minutes later</td>
+<td>Two people, two unrelated actions</td>
+</tr>
+</tbody>
+</table></div>
+<p>What does the result mean? It is a reason to ask a question, not
+proof of theft. The log shows that the archiver ran with an instruction
+to encrypt; it does not show that the archive was completed, or that the
+upload contained it. The analyst's first questions are what was in the
+folder, who asked for it to be sent, and why it did not go through the
+approved exchange.</p>
+<p>Finally, notice what the bank's other detections made of this.
+GMB-DET-064, the bank's large upload detection (still in its trial that
+week), needs 5,000,000 bytes, and this upload is smaller. This user has
+no alert at all in the week's alert file that you will use in the lab.
+An approach that adds up alerts has nothing to add. <strong>Risk adds up
+alerts; a sequence joins events.</strong> You need both.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>Two base rules and one correlation. The <code>logsource</code> for
+the proxy is the course's own choice, and the rules have not been
+converted.</p>
+<pre class="yaml"><code>title: Encrypted archive created with the bank&#39;s archiver
+id: 4e8c2d57-1a96-4c3b-8f70-6b5d9e1a2c83
+name: gmb_encrypted_archive
+status: experimental
+description: DE 101 S09 worked detection, step 1. Approved software; not an alert on its own.
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: &#39;\gmb-archiver.exe&#39;
+        CommandLine|contains: &#39;-encrypt&#39;
+    condition: selection
+level: informational
+---
+title: Upload of 1,000,000 bytes or more outside the allow-list
+id: 7f3a9b60-2e4d-4d18-b6c5-0a8e7d6c5b42
+name: gmb_upload_outside_allow_list
+status: experimental
+description: DE 101 S09 worked detection, step 2. Common; not an alert on its own.
+logsource:
+    category: proxy
+    product: gmb-course
+detection:
+    selection:
+        method: POST
+        bytes_out|gte: 1000000
+    allow_listed:
+        dest_host:
+            - updates.endpoint-av.example.net
+            - feed.patchvendor.example.net
+            - mail.gmb.example.com
+            - files.gmb-partner.example.com
+            - reporting.regulator-gw.example.org
+    condition: selection and not allow_listed
+level: informational
+---
+title: Encrypted archive followed by an upload from the same host
+id: c5d07e14-9b32-4a8f-a1e6-5f4c3b2d1e09
+status: experimental
+description: DE 101 S09 worked detection. Step 1 then step 2 on one host within 60 minutes. Assumes both sources name the host in a field called host.
+correlation:
+    type: temporal_ordered
+    rules:
+        - gmb_encrypted_archive
+        - gmb_upload_outside_allow_list
+    group-by:
+        - host
+    timespan: 60m
+falsepositives:
+    - Staff who encrypt documents before sending them to a supplier by an unapproved service
+tags:
+    - attack.collection
+    - attack.t1560.001
+    - attack.exfiltration
+    - attack.t1567
+level: high</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>60 minutes.</strong> A course constant. It assumes that
+someone who prepares an archive for theft sends it soon. It has not been
+measured. To set it with evidence, take 30 days of your own data, list
+the time from each encrypted archive to the next upload on the same
+host, and look at how many innocent pairs each extra half hour
+adds.</li>
+<li><strong>1,000,000 bytes.</strong> Lower than GMB-DET-064's
+5,000,000, on purpose. The archive in front of the upload is extra
+evidence, so the size can ask for less.</li>
+<li><strong>The five allow-listed destinations.</strong> The bank's list
+for automated and bulk traffic, matched by exact name.</li>
+<li><strong>Same host, not same user.</strong> An upload made by a
+background program may carry the computer account.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li>An attacker who waits longer than an hour, or uploads from a second
+machine.</li>
+<li>Any archiving tool other than the bank's own, including one the
+attacker brings.</li>
+<li>Several uploads of less than 1,000,000 bytes each.</li>
+<li>An archive sent through an allow-listed destination or by
+email.</li>
+<li>A workstation that sends only one of the two sources.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>Staff who encrypt documents, correctly, before sending them to a law
+firm or an auditor through a site nobody has approved. This is a true
+picture of a policy gap, and worth telling the business about.</li>
+<li>An automated job that archives and sends reports to a destination
+that was never added to the allow-list.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A correlation joins a scheduled task creation to a later web upload
+using the <strong>user</strong> field. The attacker's task runs under
+the computer's own account. What happens to the detection, and what
+would you change?</li>
+</ol>
+<p>Answer: The upload names the computer account or no user, so it never
+joins to the task's creator and the detection stays silent. Join on the
+host instead, which both events carry. On a server many people share,
+that would pair different people's actions, so note the exception.</p>
+<ol start="2" type="1">
+<li>A sequence allows 30 minutes between its two steps. One source can
+arrive 10 minutes late, and the search runs every 20 minutes. What is
+the shortest look-back that does not lose a slow pair, and what must you
+add when you use it?</li>
+</ol>
+<p>Answer: 30 + 10 + 20 = 60 minutes. The same pair then appears in more
+than one run, so add suppression on the pair (for example on the two
+event ids, or on the host for a set time).</p>
+<ol start="3" type="1">
+<li>In the worked detection, what does the order condition assume about
+the two sources, and how would you check it?</li>
+</ol>
+<p>Answer: That the endpoint's clock and the proxy's clock agree closely
+enough. If they differ by more than the time between the two events, a
+real pair appears reversed and is lost. Check it by comparing one known
+action in both logs, such as a test upload made at a noted time.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Correlation detection</strong> — A detection that alerts on
+two or more different events related by a shared field and a time
+window, often from different sources.</li>
+<li><strong>Correlation rule</strong> — A Sigma rule, defined in its own
+specification, that counts or relates the events matched by other rules,
+grouped by chosen fields over a time span.</li>
+<li><strong>Fixed bucket</strong> — A time window that starts and ends
+at fixed clock times, such as every 10 minutes on the hour, so that a
+burst can be split across two buckets.</li>
+<li><strong>Join key</strong> — The field whose shared value ties events
+from different sources together, such as a host name or an account.</li>
+<li><strong>Look-alike</strong> — An event that resembles the targeted
+behaviour closely enough for a simpler or careless version of the logic
+to select it, but is not that behaviour.</li>
+<li><strong>Sequence detection</strong> — A correlation detection that
+also requires its events to come in a set order.</li>
+<li><strong>Time window</strong> — The period within which events must
+fall for a detection to count them together.</li>
+<li><strong>Weak signal</strong> — An event or alert that is consistent
+with an attack but far more often has an ordinary cause.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Some behaviours leave no single unusual event. Joining weak signals
+on a shared key, in order and within a window, can still find them.</li>
+<li>The join key decides what you catch and what you confuse. Host, user
+and address each fail in a different way; state which failure you
+accepted.</li>
+<li>Order and time windows remove chance pairs, but they depend on good
+clocks, and a scheduled search must look back far enough for late
+events.</li>
+<li>In SPL prefer <code>stats</code> or <code>streamstats</code> and use
+<code>transaction</code> when you need its grouping rules; in Sigma use
+<code>temporal</code> or <code>temporal_ordered</code>.</li>
+<li><strong>Practical takeaway:</strong> test a sequence by removing one
+condition at a time. If removing a condition changes nothing in your
+data, you have not yet shown that you need it.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>About event grouping and correlation</em>, Splunk Enterprise
+10.9 Search Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/group-and-correlate-events/about-event-grouping-and-correlation">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/group-and-correlate-events/about-event-grouping-and-correlation</a></li>
+<li><em>About transactions</em>, Splunk Enterprise 10.9 Search Manual,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/group-and-correlate-events/about-transactions">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/group-and-correlate-events/about-transactions</a></li>
+<li><em>transaction</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/transaction">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/transaction</a></li>
+<li><em>streamstats</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats</a></li>
+<li><em>Event order functions</em>, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/event-order-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/event-order-functions</a></li>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+<li><em>Archive Collected Data: Archive via Utility</em> (T1560.001),
+MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1560/001/">https://attack.mitre.org/techniques/T1560/001/</a></li>
+<li><em>DET0298</em>, detection strategy for T1560.001, MITRE ATT&amp;CK
+v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0298/">https://attack.mitre.org/detectionstrategies/DET0298/</a></li>
+<li><em>Exfiltration Over Web Service</em> (T1567), MITRE ATT&amp;CK
+v20.1: <a
+href="https://attack.mitre.org/techniques/T1567/">https://attack.mitre.org/techniques/T1567/</a></li>
+<li><em>DET0548</em>, detection strategy for T1567, MITRE ATT&amp;CK
+v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0548/">https://attack.mitre.org/detectionstrategies/DET0548/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S08-lab.html">← Lab 08 — Measure and tune a noisy detection</a><a href="S09-L02.html">S09-L02 — Risk-based alerting →</a></nav></main></body></html>

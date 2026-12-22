@@ -1,0 +1,546 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S06-L01 — Execution and defence evasion on the endpoint | DE 101</title><meta name="description" content="Session 06: Endpoint and Identity Detections"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/06-endpoint-and-identity-detections/S06-L01-execution-and-defence-evasion-on-the-endpoint.md">View on GitHub</a></div></div><main><p class="ses">Session 06: Endpoint and Identity Detections</p><h1>S06-L01 — Execution and defence evasion on the endpoint</h1><h2 id="overview">Overview</h2>
+<p>Most intrusions that start with a document or a link reach the same
+moment: something on the endpoint starts a program it should not.
+Attackers prefer programs that are already there, signed and trusted, so
+the program's name alone rarely tells you anything. This lesson shows
+how to detect script interpreters, built-in Windows programs used for an
+attacker's ends, and unusual parent and child processes, using the
+context around the process start rather than the program itself.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S06-O1</strong> Detect execution and defence evasion:
+script interpreters, living-off-the-land binaries, parent-child process
+anomalies</li>
+</ul>
+<h2 id="1-this-sessions-data-and-two-attck-tactics">1. This session's
+data, and two ATT&amp;CK tactics</h2>
+<p>Session 04 gave you one working day of Gulf Meridian Bank logs and
+three detections to write. This session does the same for a different
+day, Tuesday 12 January 2027, with a wider set of sources. The bank's
+SOC has been given three files, each shipped as JSON lines and as a CSV
+of the same events:</p>
+<ul>
+<li><code>gmb6-sysmon</code>: Sysmon event 1 (process creation) from
+workstations and core servers.</li>
+<li><code>gmb6-windows-security</code>: Windows Security events from
+domain controllers, member servers and workstations: 4624 and 4625
+(logons), 4698 (a scheduled task was created), the group membership
+events 4728, 4729, 4732, 4733, 4756 and 4757, and 4769 (a Kerberos
+service ticket was requested).</li>
+<li><code>gmb6-entra-signin</code>: sign-ins to the bank's cloud
+identity provider, Microsoft Entra ID, with columns named like
+Microsoft's <code>SigninLogs</code> table.</li>
+</ul>
+<p>The fields follow the same pattern as Session 04:
+<code>event_id</code> is the course's id for one event, which you cite;
+<code>windows_event_code</code> is the Windows event number;
+<code>timestamp_utc</code> is the time in UTC. The other columns carry
+Microsoft's own field names for each event.</p>
+<p>Some of these Security events are new to the bank. Session 03's
+inventory recorded the bank as it stood on 15 December 2026, when member
+servers did not record scheduled task creation. On 29 December 2026 the
+bank applied audit policy change CHG-2026-1240: member servers and
+workstations now audit Other Object Access Events and Security Group
+Management, and the domain controllers audit Security Group Management
+and Kerberos Service Ticket Operations. That change is why the January
+files contain 4698, group membership and 4769 events at all. As Session
+03 taught, Windows writes an event only when the audit subcategory that
+produces it is enabled.</p>
+<p>When the lessons show SPL against these files, they assume an index
+named <code>de101</code> with the source types
+<code>de101:sysmon</code>, <code>de101:security</code> and
+<code>de101:signin</code>. These are course names, not names a Splunk
+add-on creates. None of the SPL in this session has been run in Splunk;
+where a lesson says what a detection selects, that was worked out from
+the files.</p>
+<p>Two ATT&amp;CK tactics frame this lesson. <strong>Execution</strong>
+(TA0002) is, in ATT&amp;CK's words, "The adversary is trying to run
+malicious code or instructions on a system." The objective's other half,
+defence evasion, needs a note: the tactic with id TA0005 is called
+Defense Evasion on the pages for ATT&amp;CK v17 and v18, and the current
+site (v20.1 at the time of writing, Dec 2026) calls it
+<strong>Stealth</strong>: "The adversary is trying to hide and conceal
+their actions, appearing as normal behavior." The objective keeps the
+older words. When you tag a detection, use the id and the name the site
+shows today.</p>
+<h2 id="2-script-interpreters-and-script-hosts">2. Script interpreters
+and script hosts</h2>
+<p>A <strong>script interpreter</strong> is a program that runs
+instructions written as text, such as PowerShell, the Windows command
+shell or a script host. ATT&amp;CK groups them under T1059 Command and
+Scripting Interpreter, in the Execution tactic, with sub-techniques for
+each language: T1059.001 PowerShell (Session 04), T1059.005 Visual Basic
+and T1059.007 JavaScript, among others.</p>
+<p>On Windows, VBScript and JavaScript files are usually run by a
+<strong>script host</strong>: <code>wscript.exe</code> or
+<code>cscript.exe</code>. ATT&amp;CK's analytic AN0733, under detection
+strategy DET0264 for T1059.007, describes the pattern it looks for as
+"Detects JavaScript execution through WSH (wscript.exe, cscript.exe) or
+HTA (mshta.exe), particularly when spawned from Office macros, web
+browsers, or abnormal user paths." The analytic's Log Sources table
+names Process Creation (DC0032) from Sysmon event 1. The Visual Basic
+analytic AN0209 (DET0076, T1059.005) describes a chain: "Office or HTML
+container spawns script host &gt; script host spawns PowerShell, network
+connections, or process injection".</p>
+<p>What Sysmon event 1 gives you for a script host start:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Image</code></td>
+<td>The full path of the program that started, for example
+<code>C:\Windows\System32\cscript.exe</code></td>
+</tr>
+<tr class="even">
+<td><code>CommandLine</code></td>
+<td>The command line, which usually names the script file the host was
+told to run</td>
+</tr>
+<tr class="odd">
+<td><code>ParentImage</code> and <code>ParentCommandLine</code></td>
+<td>The program that started it, and how that program was itself
+started</td>
+</tr>
+<tr class="even">
+<td><code>User</code> and <code>LogonId</code></td>
+<td>The account, and the logon session the process belongs to</td>
+</tr>
+<tr class="odd">
+<td><code>ProcessGuid</code> and <code>ParentProcessGuid</code></td>
+<td>Unique ids that link this process to its parent's own start
+event</td>
+</tr>
+</tbody>
+</table></div>
+<p>A script host starting is not suspicious in itself. In most Windows
+estates script hosts run every day: logon scripts, inventory and
+monitoring scripts, small administrative tools. The useful question is
+never "did a script host run?" but "who started it, with which script,
+from where?". A script in the bank's own program folder, started by a
+scheduled job on a server, is routine. A script in a user's temporary
+folder, started by a document, is not. Detection logic has to say which
+of those it means, in fields.</p>
+<h2 id="3-living-off-the-land-binaries">3. Living-off-the-land
+binaries</h2>
+<p>A <strong>living-off-the-land binary (LOLBin)</strong> is a program
+that comes with the operating system, or is otherwise trusted and
+already installed, which an attacker uses to do their work so that they
+need not bring their own tools. ATT&amp;CK uses the phrase in its
+procedure examples ("living off the land binaries or "LOLBins""), and
+catalogues the main pattern as T1218 System Binary Proxy Execution:</p>
+<blockquote>
+<p>"Several Microsoft signed binaries that are default on Windows
+installations can be used to proxy execution of other files or
+commands." — MITRE ATT&amp;CK, T1218 (v20.1)</p>
+</blockquote>
+<p><strong>Proxy execution</strong> here means using a trusted program
+to run the attacker's code for them. T1218 sits in the Stealth tactic,
+which says why attackers bother: a signed Windows program running looks
+like normal activity. Three of its sub-techniques matter for this
+session:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Sub-technique</th>
+<th>ATT&amp;CK's description (first sentence)</th>
+<th>Detection strategy and analytic</th>
+<th>Process creation row in its Log Sources</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>T1218.005 Mshta</td>
+<td>"Adversaries may abuse mshta.exe to proxy execution of malicious
+.hta files and Javascript or VBScript through a trusted Windows
+utility."</td>
+<td>DET0506, AN1397</td>
+<td>WinEventLog:Security, EventCode=4688</td>
+</tr>
+<tr class="even">
+<td>T1218.010 Regsvr32</td>
+<td>"Adversaries may abuse Regsvr32.exe to proxy execution of malicious
+code."</td>
+<td>DET0282, AN0785</td>
+<td>WinEventLog:Security, EventCode=4688</td>
+</tr>
+<tr class="odd">
+<td>T1218.011 Rundll32</td>
+<td>"Adversaries may abuse rundll32.exe to proxy execution of malicious
+code."</td>
+<td>DET0475, AN1308</td>
+<td>WinEventLog:Sysmon, EventCode=1</td>
+</tr>
+</tbody>
+</table></div>
+<p>All three analytics also list Sysmon network connection (event 3)
+and, for two of them, image load (event 7) rows. The process creation
+rows differ between Windows Security 4688 and Sysmon 1, but both are the
+Process Creation data component (DC0032), and the parent strategy for
+T1218, DET0081 with analytic AN0226, lists Sysmon event 1. For a
+detection engineer the point is that either source can feed these
+detections where it is collected with command lines. At Gulf Meridian
+Bank that decides the source: the workstation audit policy has no
+Process Creation at all, and the member servers' policy has it without
+command lines, so on the head office workstations Sysmon (and, for the
+SOC's existing content, the EDR) is where these starts are visible.</p>
+<p>A fourth built-in program appears in this session's worked detection.
+<strong>certutil</strong> is, in ATT&amp;CK's software entry S0160, "a
+command-line utility that can be used to obtain certificate authority
+information and configure Certificate Services." Microsoft's command
+reference documents its <code>-URLCache</code> option as "Displays or
+deletes URL cache entries." ATT&amp;CK records a different use under
+T1105 Ingress Tool Transfer: "certutil can be used to download files
+from a given URL." The documented purpose and the abused purpose use the
+same option. That gap is what makes LOLBins hard.</p>
+<p>What the three analytics look at, in their own words, is the context
+rather than the name. AN1397 looks for mshta.exe "where command-line
+arguments reference remote or local HTA/script content ...". AN0785
+looks for regsvr32.exe with "command-line arguments invoking /i or /u
+with suspicious file references ...", network connections or DLL loads.
+AN1308 looks for rundll32.exe "invoked with atypical arguments ...".
+AN1397 lists among its adjustable elements a set of suspicious parent
+processes, "(e.g., Office applications, script interpreters)".</p>
+<p>Why can the name alone not carry the detection? Because the
+legitimate copy and the abused copy are the same file. A hash of
+<code>rundll32.exe</code> matches every computer in the estate. A
+watchlist entry for "rundll32.exe" alerts on Windows itself. Lesson
+S06-L05 returns to this with the Pyramid of Pain.</p>
+<h2 id="4-parent-child-process-anomalies">4. Parent-child process
+anomalies</h2>
+<p>Every process has a <strong>parent</strong>: the process that started
+it. The chain of parents back to the first one is the <strong>process
+lineage</strong>. Sysmon event 1 records the parent's path and command
+line in every process start, and <code>ParentProcessGuid</code> equals
+the parent's own <code>ProcessGuid</code>, so you can walk a lineage
+upwards one start event at a time. Microsoft's Sysmon page explains why
+the GUID rather than the process id: "The ProcessGUID field is a unique
+value for this process across a domain to make event correlation
+easier."</p>
+<p>A <strong>parent-child process anomaly</strong> is a process start
+whose parent and child together are unusual for the environment, even
+though each program on its own is normal. The best-known example is an
+Office program starting a script host or a LOLBin. Word, Excel and
+PowerPoint open documents; in most organisations they rarely need to
+start <code>mshta.exe</code>, <code>regsvr32.exe</code> or a script
+host. When a document does make them do so, it is usually because the
+document contains code that is now running. ATT&amp;CK describes this
+under T1204.002 User Execution: Malicious File (Execution). Its Windows
+analytic AN0819 (DET0294) describes the handler application that "spawns
+a new or unusual child process (e.g., powershell.exe, wscript.exe,
+cmd.exe, regsvr32.exe, rundll32.exe, msiexec.exe)", with Sysmon event 1
+as its process creation source.</p>
+<p>Gulf Meridian Bank already has a detection of this kind. Session 01's
+GMB-DET-027 "Office application starts a script interpreter" alerts when
+the parent is Word, Excel, PowerPoint or Outlook and the new process is
+PowerShell, cmd, wscript, cscript or mshta, on EDR process events, with
+one documented exclusion for the finance add-in. Its record in Session
+01 shows it documented, tested and with response steps that work. But
+read its child list again with this lesson in mind. It names script
+interpreters. It does not name <code>regsvr32.exe</code> or
+<code>rundll32.exe</code>. A document that makes Word start
+<code>rundll32.exe</code> to load a library would match the behaviour
+GMB-DET-027 exists to catch, and GMB-DET-027 would stay silent, because
+its list does not contain the program. Every program left off a list
+like this is a blind spot, and belongs in the detection's
+documentation.</p>
+<p>That is the main design lesson for parent-child detections:
+<strong>the lists are the detection.</strong> Two lists, parents and
+children, decide what it can see. Each needs a stated assumption ("these
+are the Office programs installed here"; "these are the programs a
+document has no business starting"), an owner, and a review when
+attackers' habits or the estate change. This session's lab gives you the
+bank's lists for a related rule, built to sit beside GMB-DET-027 rather
+than replace it.</p>
+<p>Four implementation choices decide whether the lists work:</p>
+<ol type="1">
+<li><strong>Compare the file name, not the full path.</strong> The rule
+cares which program started, not which folder it was in. A full-path
+comparison misses the same program run from any folder you did not list.
+Take the text after the last backslash of <code>Image</code> and
+<code>ParentImage</code> and compare that.</li>
+<li><strong>Compare without regard to letter case.</strong> Do not
+assume one spelling of a name: a value written in different case from
+the one in your list defeats a case-sensitive comparison. Session 04
+called this <strong>case evasion</strong>. Lower both sides before
+comparing, or use a comparison that ignores case.</li>
+<li><strong>Know what the name cannot tell you.</strong> A renamed copy
+of a program has a different file name. ATT&amp;CK catalogues renaming
+as T1036.003 Masquerading: Rename Legitimate Utilities (Stealth), and
+its analytic AN0012 (DET0005) looks for executables where "the on-disk
+filename does not match PE metadata such as OriginalFilename or
+InternalName". Sysmon event 1 has an <code>OriginalFileName</code>
+field, and ATT&amp;CK lists Sysmon event 1 as that analytic's process
+creation source. The course files leave the field out, so a renamed copy
+is a blind spot you write down rather than one you can test here.</li>
+<li><strong>Expect the rule to find the first step, not the whole
+chain.</strong> A parent-child rule fires when the Office program starts
+the child. Whatever that child then starts has the child, not Office, as
+its parent, so the same rule does not select it. The analyst finds the
+rest of the chain by pivoting on <code>ProcessGuid</code>: search for
+starts whose <code>ParentProcessGuid</code> equals the alert's
+<code>ProcessGuid</code>, then repeat.</li>
+</ol>
+<h2 id="5-which-endpoint-source-to-build-on">5. Which endpoint source to
+build on</h2>
+<p>Process starts reach the SIEM from more than one source, and each
+covers different hosts. This course describes EDR (endpoint detection
+and response) as Session 03 did: a category of commercial endpoint
+agent, whose behaviour depends on the product; no vendor's documentation
+was checked, so what follows is the course's own description. At the
+bank:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>What reaches the SIEM</th>
+<th>Hosts covered</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>EDR process events (<code>gmb_endpoint</code>)</td>
+<td>Process name and path, command line, parent, user, host, SHA-256
+hash</td>
+<td>1,650 of 1,850 workstations, 300 of 420 member servers, all 6 domain
+controllers</td>
+</tr>
+<tr class="even">
+<td>Sysmon (<code>gmb_sysmon</code>)</td>
+<td>Event 1 for every process, with command lines, parent command lines
+and SHA256 hashes</td>
+<td>The 1,240 head office group workstations, 38 core servers and the 6
+domain controllers</td>
+</tr>
+<tr class="odd">
+<td>Windows Security 4688</td>
+<td>Process starts, with command lines on the domain controllers and
+without them on member servers; nothing from workstations</td>
+<td>Member servers and domain controllers</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same detection written on Sysmon sees fewer hosts than one
+written on EDR events, and the gap is the 610 branch workstations, of
+which the EDR covers 410. That is why GMB-DET-027 runs on EDR data, and
+why the lab's Sysmon rule is a second line rather than a replacement.
+When you choose a source, write down the hosts it does not cover as a
+blind spot of the detection, not as a footnote.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice <code>certutil.exe</code> started with its URL cache option,
+the form ATT&amp;CK records for downloading a file with this built-in
+program (S0160, under T1105 Ingress Tool Transfer). The bank's policy is
+that staff download tools only through the software catalogue, so any
+such start needs review, whoever runs it.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Sysmon event 1 in <code>gmb6-sysmon</code>. Fields:
+<code>windows_event_code</code> (1), <code>Image</code> (to find the
+program by its file name), <code>CommandLine</code> (for the option),
+and, for triage, <code>host</code>, <code>User</code>,
+<code>ParentImage</code> and <code>timestamp_utc</code>.</p>
+<h3 id="logic">Logic</h3>
+<p>The search keeps process starts whose program file name is
+<code>certutil.exe</code> and whose command line contains the URL cache
+option written with a dash or a slash. Values in <code>search</code> are
+matched without regard to case (Session 04), and inside quotation marks
+<code>\\</code> stands for one literal backslash.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:sysmon windows_event_code=1 Image=&quot;*\\certutil.exe&quot; (CommandLine=&quot;*-urlcache*&quot; OR CommandLine=&quot;*/urlcache*&quot;)
+| table event_id _time host User ParentImage CommandLine</code></pre>
+<p>Applied to the course files (worked out from the CSV, not run in
+Splunk), <code>certutil.exe</code> started 40 times that day.
+Thirty-nine of those starts used other options: 35 computed a file hash
+with <code>-hashfile</code>, and the rest were certificate
+administration on the bank's certificate server. One start matches: an
+IT support technician on a head office workstation used the option to
+fetch a diagnostic tool archive from an outside web address into their
+own Downloads folder. The triage outcome was a policy breach, not an
+intrusion: the detection was right, and the person was not an attacker.
+A detection that finds behaviour finds everyone who does it.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>The same logic as a Sigma rule. Sigma values match without regard to
+case by default; <code>EventID</code> would need to be mapped to the
+course's <code>windows_event_code</code> when the rule is converted,
+which this course has not done.</p>
+<pre class="yaml"><code>title: certutil downloading a file
+id: 3e8c4a17-5b2d-4f60-9a8e-1c7d2b4e6f90
+status: experimental
+description: DE 101 S06 worked detection. certutil started with the URL cache option, written with a dash or a slash.
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: &#39;\certutil.exe&#39;
+        CommandLine|contains:
+            - &#39;-urlcache&#39;
+            - &#39;/urlcache&#39;
+    condition: selection
+falsepositives:
+    - Authorised use by the certificate administrators, if they use this option
+tags:
+    - attack.t1105
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong><code>certutil.exe</code> by file name.</strong> The program
+is built into Windows, so a hash or path adds nothing; the name is what
+identifies it. Renamed copies are a blind spot (below).</li>
+<li><strong>The URL cache option.</strong> This is the option
+ATT&amp;CK's software entry ties to downloading, and the option
+Microsoft documents for URL cache entries. On the course day, every
+other use of the program (hashing files, certificate administration)
+left it out, which is the evidence that the option, not the program,
+separates the behaviour.</li>
+<li><strong>A dash or a slash.</strong> The rule does not rely on which
+prefix the program accepts, so it allows both. As Session 04 quoted,
+Sigma's specification notes that "Windows command line flags can often
+be indicated by both characters", and its <code>windash</code> modifier
+exists for this.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>A renamed or copied <code>certutil.exe</code>.</strong> The
+file name no longer matches. A comparison with the file's metadata name,
+as ATT&amp;CK's AN0012 makes, could catch it; the course files do not
+include <code>OriginalFileName</code>.</li>
+<li><strong>Other download methods.</strong> T1105 lists "copy, finger,
+certutil, and PowerShell commands ..." among the utilities used on
+Windows. This detection covers one of them.</li>
+<li><strong>Hosts without Sysmon</strong>, which at the bank includes
+the branch workstations.</li>
+<li><strong>Command lines written to defeat the substring
+match</strong>, for example with characters a command shell ignores.
+Session 04 covered this family of evasions.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>Certificate administrators who use the option for its documented
+purpose on the certificate server.</li>
+<li>IT staff who download tools outside policy, as on the course day:
+correct detections whose outcome is a policy conversation, not an
+incident.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague proposes a detection that alerts on every start of
+<code>rundll32.exe</code> on workstations. Why is that a weak detection,
+and what would you add to it?</li>
+</ol>
+<p>Answer: <code>rundll32.exe</code> is part of Windows and ordinary
+software uses it, so its name alone separates nothing and the alerts
+would be mostly routine. Add the context that marks abuse: an unusual
+parent (such as an Office program), the command line (which library it
+loads and from which folder), and the user. Then state the assumption
+behind each added condition.</p>
+<ol start="2" type="1">
+<li>Why does a parent-child rule compare the file name after the last
+backslash, without regard to letter case, instead of comparing full
+paths exactly?</li>
+</ol>
+<p>Answer: Because the rule cares which program started, not which
+folder it ran from or how its name was capitalised. An exact full-path
+comparison misses the same program run from another folder, and a
+case-sensitive comparison misses a name written in different case. Both
+are easy for an attacker, or ordinary software, to produce.</p>
+<ol start="3" type="1">
+<li>An alert shows Excel starting a script host. How do you find what
+the script host itself started next, using Sysmon event 1?</li>
+</ol>
+<p>Answer: Take the alert's <code>ProcessGuid</code> (the script host's
+own id) and search for process starts whose
+<code>ParentProcessGuid</code> equals it; repeat for each child found.
+The parent-child rule selects only the first step, so the rest of the
+chain is found by this pivot.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Living-off-the-land binary (LOLBin)</strong> — A program
+that comes with the operating system, or is otherwise trusted and
+already installed, which an attacker uses to do their work so that they
+need not bring their own tools.</li>
+<li><strong>Parent-child process anomaly</strong> — A process start
+whose parent and child together are unusual for the environment,
+although each program on its own is normal, such as an Office program
+starting a script host.</li>
+<li><strong>Process lineage</strong> — The chain of parent processes
+that led to a process, followed in Sysmon event 1 by matching each
+<code>ParentProcessGuid</code> to the parent's
+<code>ProcessGuid</code>.</li>
+<li><strong>Proxy execution</strong> — Using a trusted program to run an
+attacker's code or commands on their behalf, catalogued in ATT&amp;CK as
+T1218 System Binary Proxy Execution.</li>
+<li><strong>Script host</strong> — A Windows program that runs script
+files, such as <code>wscript.exe</code> or
+<code>cscript.exe</code>.</li>
+<li><strong>Script interpreter</strong> — A program that runs
+instructions written as text, such as PowerShell, the Windows command
+shell or a script host.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>The s06 day (12 January 2027) adds Sysmon process starts, new
+Windows Security audit events from CHG-2026-1240, and Entra ID
+sign-ins.</li>
+<li>ATT&amp;CK's TA0005 is now called Stealth; the v17 and v18 pages
+called it Defense Evasion. Script interpreters are Execution (T1059);
+LOLBin abuse is mostly T1218 and its sub-techniques.</li>
+<li>A script host or LOLBin start is not suspicious by name. Detect it
+by context: parent, command line, user and folder.</li>
+<li>Parent-child detections are only as good as their two lists.
+GMB-DET-027's child list has no <code>regsvr32.exe</code> or
+<code>rundll32.exe</code>, so it cannot see a document starting
+either.</li>
+<li><strong>Practical takeaway:</strong> compare file names after the
+last backslash, ignore case, write down renamed copies and uncovered
+hosts as blind spots, and pivot on <code>ProcessGuid</code> to find the
+rest of the chain.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Execution</em> (TA0002) and <em>Stealth</em> (TA0005), MITRE
+ATT&amp;CK v20.1, The MITRE Corporation: <a
+href="https://attack.mitre.org/tactics/enterprise/">https://attack.mitre.org/tactics/enterprise/</a></li>
+<li><em>Stealth</em> (TA0005) in ATT&amp;CK v18, The MITRE Corporation:
+<a
+href="https://attack.mitre.org/versions/v18/tactics/TA0005/">https://attack.mitre.org/versions/v18/tactics/TA0005/</a></li>
+<li><em>System Binary Proxy Execution</em> (T1218), MITRE ATT&amp;CK
+v20.1: <a
+href="https://attack.mitre.org/techniques/T1218/">https://attack.mitre.org/techniques/T1218/</a></li>
+<li><em>Mshta</em> (T1218.005), <em>Regsvr32</em> (T1218.010) and
+<em>Rundll32</em> (T1218.011), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1218/005/">https://attack.mitre.org/techniques/T1218/005/</a>
+; <a
+href="https://attack.mitre.org/techniques/T1218/010/">https://attack.mitre.org/techniques/T1218/010/</a>
+; <a
+href="https://attack.mitre.org/techniques/T1218/011/">https://attack.mitre.org/techniques/T1218/011/</a></li>
+<li><em>JavaScript</em> (T1059.007) and detection strategy DET0264,
+MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1059/007/">https://attack.mitre.org/techniques/T1059/007/</a>
+; <a
+href="https://attack.mitre.org/detectionstrategies/DET0264/">https://attack.mitre.org/detectionstrategies/DET0264/</a></li>
+<li><em>User Execution: Malicious File</em> (T1204.002) and detection
+strategy DET0294, MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1204/002/">https://attack.mitre.org/techniques/T1204/002/</a>
+; <a
+href="https://attack.mitre.org/detectionstrategies/DET0294/">https://attack.mitre.org/detectionstrategies/DET0294/</a></li>
+<li><em>Rename Legitimate Utilities</em> (T1036.003), MITRE ATT&amp;CK
+v20.1: <a
+href="https://attack.mitre.org/techniques/T1036/003/">https://attack.mitre.org/techniques/T1036/003/</a></li>
+<li><em>Ingress Tool Transfer</em> (T1105) and <em>certutil</em>
+(S0160), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1105/">https://attack.mitre.org/techniques/T1105/</a>
+; <a
+href="https://attack.mitre.org/software/S0160/">https://attack.mitre.org/software/S0160/</a></li>
+<li><em>certutil</em>, Windows Commands reference, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil">https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil</a></li>
+<li><em>Sysmon</em>, Microsoft Sysinternals (published December 2026):
+<a
+href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S05-lab.html">← Lab 05 — A documented Sigma rule and a rule review</a><a href="S06-L02.html">S06-L02 — Persistence and privilege escalation on Windows →</a></nav></main></body></html>

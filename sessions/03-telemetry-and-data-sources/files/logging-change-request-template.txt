@@ -1,0 +1,78 @@
+LOGGING CHANGE REQUEST
+Gulf Meridian Bank - Security Operations
+(DE 101 course template. Copy one block per change request and fill in every line.
+Write "not known" where you do not know, and say how it will be found out.)
+
+Change request ID:      LCR-2027-___
+Title:                  (one line: what will be logged, where)
+Requested by:           (your name, detection engineering)
+Date:
+Data owner who must approve and make the change:   (team named in the inventory "owner" column)
+
+------------------------------------------------------------------
+1. THE DETECTION IT UNLOCKS
+------------------------------------------------------------------
+Backlog requirement(s):         (for example REQ-0x and its title)
+Gap it closes:                  (the gap from your audit table, with the inventory
+                                 source_id and column that show it)
+What becomes detectable:        (one or two sentences)
+What will still not be covered: (remaining blind spots after the change)
+
+------------------------------------------------------------------
+2. THE EVENT
+------------------------------------------------------------------
+Log source and event:           (for example: which log, which event ID or event type)
+Fields the detection needs:     (field names as the source writes them)
+Where the event is written:     (which hosts or systems, which log)
+
+------------------------------------------------------------------
+3. THE SETTING
+------------------------------------------------------------------
+Exact setting to change:        (name of the policy, rule, configuration entry or
+                                 collection setting, and its new value)
+Where it is changed:            (for example: which GPO, configuration file, console)
+Scope:                          (which hosts or accounts, how many of how many)
+How it will be deployed:        (pilot group first? phased? dates)
+
+------------------------------------------------------------------
+4. THE VOLUME COST
+------------------------------------------------------------------
+Basis of the estimate:          (which of the bank's measured sizing facts you used)
+Calculation:                    (show the numbers: hosts x events per host per day x
+                                 size per event, or the measured increase)
+Added volume:                   (GB per day, on the bank's 1 GB = 1,000,000 KB basis)
+Effect on the SIEM licence:     (new 30-day average against the 450 GB/day licence;
+                                 does it need the SOC lead's approval?)
+Storage at retention:           (added GB per day x retention days)
+Other costs:                    (host performance, network, people's time)
+Ways to reduce the cost:        (filters, narrower scope, shorter retention), and what
+                                 each would cost in coverage
+
+------------------------------------------------------------------
+5. RISK
+------------------------------------------------------------------
+Operational risk:               (performance, stability, disk on the hosts)
+Data risk:                      (could the new data contain passwords, personal or
+                                 customer data? who can search it?)
+Risk of not making the change:  (what stays undetectable)
+
+------------------------------------------------------------------
+6. ROLLBACK
+------------------------------------------------------------------
+How to undo the change:         (exact step)
+Who can do it, and how fast:
+Trigger for rollback:           (what you will watch for during the pilot)
+
+------------------------------------------------------------------
+7. VERIFICATION
+------------------------------------------------------------------
+How you will confirm the data arrives from every host in scope:
+How you will confirm the needed fields are populated:
+How you will confirm the detection can now fire (test):
+
+------------------------------------------------------------------
+APPROVALS
+------------------------------------------------------------------
+Data owner:                     Date:
+SIEM engineering:               Date:
+SOC lead (Karim Nassar):        Date:

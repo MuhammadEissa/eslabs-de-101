@@ -1,0 +1,38 @@
+# DE 101 Session 05 lab: review sample A, a Sigma rule submitted for review at Gulf Meridian Bank.
+# Written for the course. Review it with review-checklist.txt, together with sample-a-ads.txt.
+# The file holds two YAML documents: a base rule and a correlation rule, separated by three dashes.
+title: Failed unlock on a bank workstation
+id: 8e2fa78e-0cf3-4f89-9a35-a26811702224
+name: gmb_ws_failed_unlock
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+        LogonType: 7
+        host|startswith: 'GMB-WKS-'
+    condition: selection
+---
+title: Repeated failed unlocks by one account on one workstation
+id: ac43ad22-af22-42d7-9e6c-ca621ce1769d
+status: experimental
+description: Five or more failed unlocks (logon type 7) for one account on one bank workstation within 15 minutes, which suggests someone trying to guess the password of a locked session.
+author: Gulf Meridian Bank detection engineering (DE 101 review sample A)
+date: 2026-12-18
+correlation:
+    type: event_count
+    rules:
+        - gmb_ws_failed_unlock
+    group-by:
+        - host
+        - TargetUserName
+    timespan: 15m
+    condition:
+        gte: 5
+falsepositives:
+    - A user who has just changed their password and keeps typing the old one
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+level: medium

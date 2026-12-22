@@ -1,0 +1,12 @@
+Lab 03 deliverable: data source audit and two logging change requests for Gulf Meridian Bank
+
+Complete Lab 03 (see the lab lesson in this session) using gmb-backlog-reference.csv and gmb-log-inventory.csv, then copy this template into your answer and fill in every part. Cite your evidence by source_id, column and value. Use the bank's sizing facts from the lab for every volume figure and show your arithmetic. You do not need Splunk or any other SIEM. Use only the fictional bank in the scenario; do not include real employer names, systems or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+Part 1: audit table (one line for each of REQ-01 to REQ-10)
+- Requirement:
+- Source present (Yes = Supported, Partly = Partly supported, No = Not supported), with the source_id of each source that provides data:
+- Gaps found, each with its evidence (source_id, column, value):
+
+Part 2: two logging change requests, for two different requirements, each filled in from logging-change-request-template.txt
+- Change request 1: the event; the setting; the volume cost, with your calculation and its effect on the bank's licence; the detection it unlocks; the risk; the rollback step
+- Change request 2: the event; the setting; the volume cost, with your calculation and its effect on the bank's licence; the detection it unlocks; the risk; the rollback step

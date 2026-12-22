@@ -1,0 +1,498 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S09-L02 — Risk-based alerting | DE 101</title><meta name="description" content="Session 09: Correlation, Risk and Anomaly Detection"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/09-correlation-risk-and-anomaly-detection/S09-L02-risk-based-alerting.md">View on GitHub</a></div></div><main><p class="ses">Session 09: Correlation, Risk and Anomaly Detection</p><h1>S09-L02 — Risk-based alerting</h1><h2 id="overview">Overview</h2>
+<p>Most detections ask an analyst to judge one event at a time.
+Risk-based alerting changes the question. It lets each detection add a
+small amount of risk to a user or a host, and calls an analyst only when
+one of them has collected enough. This lesson explains how the score is
+built, which design decisions change its answers, and what the change
+means for the people who work the queue.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S09-O2</strong> Explain risk-based alerting: attribute
+risk to entities, alert on accumulated risk, and what that changes for
+analysts</li>
+</ul>
+<h2 id="1-the-problem-a-queue-of-alerts-nobody-can-judge">1. The
+problem: a queue of alerts nobody can judge</h2>
+<p>Picture a SOC with twenty medium-severity detections. Each one is
+reasonable, and each one finds real attacker behaviour. Together they
+raise 900 alerts a week. At eight minutes each that is 7,200 minutes, or
+120 hours of triage. (These are this lesson's own round figures, not
+measurements.)</p>
+<p>Two things go wrong. The first is <strong>alert fatigue</strong>:
+attention falls, and alerts are closed quickly. The second is less
+obvious. Four alerts that belong to one intrusion arrive on different
+days and are closed by four different analysts. Every one of them makes
+a sensible decision about the alert in front of them. An early logon?
+The user has a deadline. A new scheduled task? Some installer. Nobody is
+careless, and the intrusion is missed.</p>
+<p>The usual answers do not help much. Tuning each detection harder
+(Session 08) reduces noise, but at some point it starts to remove the
+behaviour as well. Turning the noisy detections off leaves a hole.
+Raising the severity of everything helps nobody.</p>
+<p><strong>Risk-based alerting (RBA)</strong> keeps the noisy detections
+running and changes what they do. A detection no longer sends its result
+to the analyst. It records a note against the user or the host: "this
+happened here, and it is worth this many points". A second detection
+reads the notes, adds them up, and raises an alert when the total for
+one user or host reaches a limit. The analyst sees one alert that
+contains the whole collection.</p>
+<p>Microsoft makes the same argument about anomalies in its Sentinel
+documentation. One anomaly, it says, is not a strong signal of malicious
+behaviour, "but a combination of several anomalies at different points
+on the kill chain sends a clear message."</p>
+<h2 id="2-the-parts-of-a-risk-detection">2. The parts of a risk
+detection</h2>
+<p>Five terms describe almost every design.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Meaning</th>
+<th>Decision to make</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Entity</strong></td>
+<td>The thing that collects risk: in this course one user or one
+host</td>
+<td>Which types of entity, and which field of each alert names them</td>
+</tr>
+<tr class="even">
+<td><strong>Risk event</strong></td>
+<td>One contributing alert, recorded against an entity</td>
+<td>Which detections contribute</td>
+</tr>
+<tr class="odd">
+<td><strong>Base score</strong></td>
+<td>The points one detection gives</td>
+<td>How many for each detection</td>
+</tr>
+<tr class="even">
+<td><strong>Accumulated risk</strong></td>
+<td>An entity's total in the time window</td>
+<td>How repeats are counted; how long the window is</td>
+</tr>
+<tr class="odd">
+<td><strong>Risk alert</strong></td>
+<td>The alert raised when the total reaches the threshold</td>
+<td>The threshold</td>
+</tr>
+</tbody>
+</table></div>
+<p>You can build all of this in plain SPL or in a spreadsheet, and in
+the lab you will. Some products package it. Splunk Enterprise Security,
+a separate premium product that needs its own paid licence, has it as a
+feature. Its documentation (version 8.9 at the time of writing, Dec
+2026) defines a risk score as "the single metric that shows the relative
+risk of an entity over time." In that product, detections write what it
+calls intermediate findings to a risk index, and another detection adds
+them up for each entity. The names differ from this lesson's; the idea
+is the same. Nothing in this course needs that product.</p>
+<h3 id="attributing-risk-to-entities">Attributing risk to entities</h3>
+<p>An alert may name a user, a host, or both. The simplest fair rule is
+to give the alert to every entity it names: once to the user, and
+separately once to the host. Keep the two totals separate. Adding a
+user's score to their computer's score counts the same alert twice.</p>
+<p>Why keep both? Because each one sees something the other cannot:</p>
+<ul>
+<li><strong>The user</strong> ties together activity on several
+machines, when an attacker uses one stolen account in many places.</li>
+<li><strong>The host</strong> ties together activity under several
+accounts, including activity that names no person at all. Software that
+runs as a service often appears in logs under the computer's own
+account.</li>
+</ul>
+<p>Decide in advance what to do with an empty user. An alert with no
+person belongs to its host only. If you let the empty value become an
+entity, it will collect everybody's anonymous alerts, soon reach the
+threshold, and mean nothing.</p>
+<p>Shared accounts and shared hosts need the same care. A kiosk that
+thirty people use will collect thirty people's ordinary oddities.</p>
+<h2 id="3-a-small-worked-example">3. A small worked example</h2>
+<p>This example is invented for the lesson. Four detections contribute,
+and the threshold is <strong>60 or more</strong>, over one week.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Detection</th>
+<th>Base score</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>D1 New program run from a downloads folder</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>D2 VPN sign-in from a country new for the user</td>
+<td>25</td>
+</tr>
+<tr class="odd">
+<td>D3 New Windows service installed on a workstation</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>D4 Connection to a destination nobody else uses</td>
+<td>35</td>
+</tr>
+</tbody>
+</table></div>
+<p>The week's alerts:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Alerts</th>
+<th>Day</th>
+<th>Detection</th>
+<th>User</th>
+<th>Host</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 to 7</td>
+<td>Monday to Friday</td>
+<td>D1, seven times</td>
+<td>user-a</td>
+<td>pc-1</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Tuesday</td>
+<td>D1</td>
+<td>user-b</td>
+<td>pc-2</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Tuesday</td>
+<td>D2</td>
+<td>user-b</td>
+<td>(none)</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Wednesday</td>
+<td>D3</td>
+<td>user-b</td>
+<td>pc-2</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Thursday</td>
+<td>D4</td>
+<td>(none)</td>
+<td>pc-2</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="first-design-add-every-alert">First design: add every alert</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Entity</th>
+<th>Sum</th>
+<th>Raised at 60?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>user-a</td>
+<td>7 × 10 = 70</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>pc-1</td>
+<td>7 × 10 = 70</td>
+<td>Yes</td>
+</tr>
+<tr class="odd">
+<td>user-b</td>
+<td>10 + 25 + 20 = 55</td>
+<td>No</td>
+</tr>
+<tr class="even">
+<td>pc-2</td>
+<td>10 + 20 + 35 = 65</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The highest totals belong to somebody who runs a lot of downloaded
+programs, perhaps a tester. Their total says "this detection is noisy
+here". It does not say "several different things happened here".</p>
+<h3 id="second-design-count-each-detection-once">Second design: count
+each detection once</h3>
+<p>Now let each detection count <strong>once per entity</strong>,
+however many times it fired.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Entity</th>
+<th>Different detections</th>
+<th>Score</th>
+<th>Raised at 60?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>user-a</td>
+<td>D1</td>
+<td>10</td>
+<td>No</td>
+</tr>
+<tr class="even">
+<td>pc-1</td>
+<td>D1</td>
+<td>10</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>user-b</td>
+<td>D1, D2, D3</td>
+<td>10 + 25 + 20 = 55</td>
+<td>No</td>
+</tr>
+<tr class="even">
+<td>pc-2</td>
+<td>D1, D3, D4</td>
+<td>10 + 20 + 35 = 65</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The noisy pair disappears. What remains is a host with three
+different kinds of oddity in one week. Notice also that user-b is not
+raised, although three detections named them, because Thursday's
+connection carried no user name. If this design scored users only, it
+would have raised nobody.</p>
+<h3 id="in-spl">In SPL</h3>
+<p>The logic needs two steps of grouping: first one row per entity and
+detection, then one row per entity.</p>
+<pre class="spl"><code>index=example_alerts earliest=-7d@d latest=@d
+| eval entity=mvappend(user, host)
+| mvexpand entity
+| where entity!=&quot;-&quot;
+| stats count as alerts by entity detection
+| lookup example_scores detection OUTPUT base_score
+| stats sum(base_score) as score values(detection) as detections sum(alerts) as alerts by entity
+| where score&gt;=60</code></pre>
+<p><code>mvappend</code> puts the user and the host together into one
+field with two values, and <code>mvexpand</code> makes "separate events,
+one event for each value". After those two lines each alert exists once
+for its user and once for its host. The <code>where</code> line removes
+the marker this example uses for "none". The first <code>stats</code> is
+what makes a repeat count once: seven D1 alerts on user-a become one
+row. The second <code>stats</code> adds the scores. This is written
+logic, not executed in Splunk.</p>
+<p>Before you use it as an alert, it needs the fields an analyst needs,
+a severity and technique tags. The lab asks you for those.</p>
+<h2 id="4-design-decisions-and-evidence-for-them">4. Design decisions,
+and evidence for them</h2>
+<h3 id="scores">Scores</h3>
+<p>A score should say how much an alert from this detection changes your
+mind. Start from evidence: a detection whose alerts are more often real
+deserves more points. Session 08 is about measuring precision; use that
+figure if you have it. Then adjust for how serious the behaviour is.</p>
+<p>Keep the numbers few and round. The difference between 20 and 40 can
+be explained to an analyst. The difference between 37 and 41 cannot.</p>
+<h3 id="does-the-score-matter-at-all">Does the score matter at all?</h3>
+<p>A set of scores is worth having only if it can change an answer. Here
+is a quick test. Add up the smallest scores and compare them with the
+threshold, then add up the largest.</p>
+<p>In the example above, the three smallest scores add to 10 + 20 + 25 =
+55, which is below 60, so three detections are not always enough. The
+two largest add to 25 + 35 = 60, which is exactly 60, so two can be
+enough. The scores matter: this rule is not the same as "count the
+different detections". You will do this test on the bank's own scores in
+the lab.</p>
+<p>Sometimes the test shows the opposite: every possible set of three
+reaches the threshold and no set of two does. Then the score is only a
+complicated way of writing "three different detections". That is not
+wrong, and the scores may start to matter when you add a fifth
+detection. But you should know it and say it, because a simple count is
+easier to explain.</p>
+<h3 id="threshold">Threshold</h3>
+<p>There is no standard threshold. Replay the rule over several weeks of
+past alerts. Look at how many entities each candidate value raises, and
+whether known incidents and tests would have been raised. Then choose
+the value whose workload the team can carry and whose misses you can
+accept, and write both down.</p>
+<p>State the edge exactly. "60 or more" and "more than 60" are different
+rules, and with round scores many entities can land exactly on the
+edge.</p>
+<h3 id="window">Window</h3>
+<p>The window is the time an entity has to collect its points. A short
+window misses an intruder who works slowly. A long one adds up things
+that have nothing to do with each other, and lets a busy but innocent
+user drift over the line. Splunk's page describes the effect of a moving
+window plainly: "the score of the entity eventually drops as the events
+contributing to the score no longer apply."</p>
+<p>Watch the edges as well. If the window is a calendar day, an
+intrusion that starts in the evening and ends after midnight is cut in
+two. Calendar days also depend on the time zone: midnight UTC is 04:00
+in the Gulf. A window that moves forward with each run avoids the cut,
+and needs suppression so that one entity does not raise a new alert
+every hour.</p>
+<h3 id="multipliers">Multipliers</h3>
+<p>It is tempting to multiply the score for administrators or for
+critical servers, because an intrusion there would matter more. Be
+careful. Impact and likelihood are different things. An administrator's
+account is more valuable, and administrators may also do more unusual
+things in an ordinary week. A multiplier makes the same ordinary
+activity cross the line sooner. A better first step is to use the
+importance of the entity to decide the <strong>priority</strong> of an
+alert that the evidence has already raised. Add a multiplier only after
+a replay shows what it adds.</p>
+<h2 id="5-what-it-changes-for-analysts">5. What it changes for
+analysts</h2>
+<p>RBA is a change to how people work, not only to a search. Tell the
+team what will be different.</p>
+<p><strong>Fewer alerts, longer investigations.</strong> Suppose the SOC
+of section 1 moves its twenty detections to RBA and receives 25 risk
+alerts a week, at 45 minutes each. That is 1,125 minutes, or about 19
+hours in place of 120. But each case now has several events from several
+sources, and it takes someone who can read them all. Measuring that
+analyst by alerts closed per hour would punish them for doing the job
+properly.</p>
+<p><strong>The question changes.</strong> For a single alert the
+question is "is this event bad?" For a risk alert it is "is there
+<strong>one story</strong> that explains all of these events?" That
+story may be an attack. It may also be a new employee, a project
+deadline or a software roll-out. An analyst who explains two of three
+contributing alerts has not finished.</p>
+<p><strong>One situation may raise two alerts.</strong> A user and their
+own workstation often reach the threshold together, because the same
+alerts belong to both. Treat them as one investigation.</p>
+<p><strong>A closed alert is not a closed subject.</strong> The
+contributing alerts stay in the record. If something new happens to the
+same entity next week, the earlier alerts are part of its history.</p>
+<p><strong>Feedback goes to the contributing detections.</strong> When a
+risk alert turns out to be harmless, ask which contributing detection
+was noise, and tune that one. Otherwise the same entity comes back next
+week.</p>
+<p><strong>A high score is not a verdict.</strong> It says that several
+different things happened to one entity. It does not say that one person
+caused them or that any of them was malicious. Write runbooks and train
+people with that sentence in mind.</p>
+<h2 id="6-what-it-cannot-do">6. What it cannot do</h2>
+<ul>
+<li><strong>Anything that raises too few alerts.</strong> If two
+detections can never reach the threshold together, an intrusion that
+touches only two of them is never shown to anybody. This is a permanent
+blind spot of the rule. Calculate it from the scores and write it in the
+documentation.</li>
+<li><strong>Quiet steps.</strong> RBA adds up alerts. A step that no
+detection covers adds nothing. The user in Lesson S09-L01's sequence had
+no alert at all.</li>
+<li><strong>Hosts with few detections.</strong> If only two of your
+detections can fire on a kind of host, that kind of host may never reach
+the threshold. Check the highest possible score for each kind of
+entity.</li>
+<li><strong>Urgent single signals.</strong> Some alerts should call a
+person at once: ransomware behaviour, a disabled audit trail, a use of
+an emergency account. Do not feed those into a score and wait. Let them
+alert directly, and add to the score as well if you wish.</li>
+</ul>
+<p>That last point deserves a rule: <strong>moving a detection into RBA
+removes it from the queue, so somebody must decide that it is safe to do
+so.</strong> For each detection, record whether it alerts directly,
+contributes risk, or both, who decided it and when it will be reviewed.
+A team that moves everything into RBA to make the queue look better has
+hidden its alerts, not judged them.</p>
+<p>The reverse case is useful. A new detection in its monitored trial
+(Lesson S05-L05) is not yet allowed to call an analyst by itself. Its
+alerts may still contribute risk, marked as coming from a trial. That
+does not end the trial or replace its exit criteria. If its volume turns
+out too high for direct alerts, contributing risk may be the better
+permanent role, and that is a decision to record.</p>
+<p>The numbers can mislead managers too. Someone may see the number of
+alerts fall by 90 per cent and call it success. It is success only if
+the real cases are still found. Prove that by replaying known incidents,
+red team exercises and tests before and after the change.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>In the small worked example, the team decides to score hosts only
+and drop users. Using the table of alerts, what would they still catch,
+and what kind of attack would they lose?</li>
+</ol>
+<p>Answer: pc-2 is still raised with 65. They would lose an attacker who
+uses one stolen account on several machines, because each machine
+collects only part of the points while the user would collect them all.
+D2 would also stop contributing, because that alert names no host.</p>
+<ol start="2" type="1">
+<li>A user and their workstation both appear in this morning's risk
+alerts with the same three contributing alerts. A colleague suggests
+adding the two scores together to set the priority. What is wrong with
+that?</li>
+</ol>
+<p>Answer: The alerts are the same ones, attributed twice, so adding the
+scores counts each alert twice. It is one situation with one body of
+evidence. Handle both alerts as one investigation and take the priority
+from the evidence and from the importance of the user and the host.</p>
+<ol start="3" type="1">
+<li>After six weeks of RBA, the number of alerts has fallen by 85 per
+cent and no incident has been found. What can you conclude, and what
+would you do next?</li>
+</ol>
+<p>Answer: Only that analysts receive fewer alerts. Finding no incident
+may mean there was none, or that the rule misses them. Replay known
+incidents and tests through the rule, check which combinations of
+detections can never reach the threshold, and sample some entities just
+below it.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Accumulated risk</strong> — The total of the risk points an
+entity has collected within the time window.</li>
+<li><strong>Alert fatigue</strong> — The gradual loss of attention that
+sets in when analysts handle many alerts that rarely matter, so that
+real attacks are closed or missed with the noise.</li>
+<li><strong>Base score</strong> — The number of risk points a detection
+gives to an entity, before any multiplier.</li>
+<li><strong>Entity</strong> — The thing a detection keeps count for,
+such as one user or one host.</li>
+<li><strong>Multiplier</strong> — A factor applied to a risk score to
+raise or lower it for some entities, such as administrators; it needs
+its own evidence.</li>
+<li><strong>Risk alert</strong> — The alert raised when an entity's
+accumulated risk reaches the threshold.</li>
+<li><strong>Risk event</strong> — One contributing alert, recorded
+against an entity with its score instead of being sent to an
+analyst.</li>
+<li><strong>Risk-based alerting (RBA)</strong> — A design in which
+detections add risk points to users and hosts, and an analyst is alerted
+only when one of them has accumulated enough.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>RBA keeps noisy detections useful by letting them add points to an
+entity instead of each calling an analyst.</li>
+<li>Give each alert to its user and, separately, to its host; ignore
+empty names; never add the two totals together.</li>
+<li>Counting each detection once per entity asks "how many different
+things happened?" Adding every alert asks "how noisy is it here?"</li>
+<li>Scores, threshold, window and multipliers are constants. Each needs
+evidence, an exact edge and a stated blind spot.</li>
+<li><strong>Practical takeaway:</strong> before adopting a risk rule,
+work out from the scores alone which combinations can never raise an
+alert, and decide who accepts that.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Risk scoring in Splunk Enterprise Security</em>, Splunk
+Enterprise Security 8.9, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.9/risk-based-alerting/risk-scoring-in-splunk-enterprise-security">https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.9/risk-based-alerting/risk-scoring-in-splunk-enterprise-security</a></li>
+<li><em>Splunk Enterprise Security</em>, Splunkbase, Splunk: <a
+href="https://splunkbase.splunk.com/app/263">https://splunkbase.splunk.com/app/263</a></li>
+<li><em>mvexpand</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/mvexpand">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/mvexpand</a></li>
+<li><em>Multivalue eval functions</em> (<code>mvappend</code>), Splunk
+Enterprise 10.9 SPL Search Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/multivalue-eval-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/multivalue-eval-functions</a></li>
+<li><em>Use customizable anomalies to detect threats in Microsoft
+Sentinel</em>, 2026, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/azure/sentinel/soc-ml-anomalies">https://learn.microsoft.com/en-us/azure/sentinel/soc-ml-anomalies</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S09-L01.html">← S09-L01 — Correlating weak signals across sources</a><a href="S09-L03.html">S09-L03 — Statistical baselines and thresholds →</a></nav></main></body></html>

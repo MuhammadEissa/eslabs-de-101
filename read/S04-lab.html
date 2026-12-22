@@ -1,0 +1,302 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 04 — Write three detections | DE 101</title><meta name="description" content="Session 04: Writing Detection Logic in SPL"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/04-writing-detection-logic-in-spl/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Writing Detection Logic in SPL</p><h1>Lab 04 — Write three detections</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/04-writing-detection-logic-in-spl/files/gmb-windows-security.csv" download>Lab 04: Gulf Meridian Bank Windows Security events, 17 November 2026 (CSV)</a></li><li><a href="../sessions/04-writing-detection-logic-in-spl/files/gmb-windows-security.json" download>Lab 04: Gulf Meridian Bank Windows Security events, 17 November 2026 (JSON lines)</a></li><li><a href="../sessions/04-writing-detection-logic-in-spl/files/gmb-sysmon.csv" download>Lab 04: Gulf Meridian Bank Sysmon process creation events, 17 November 2026 (CSV)</a></li><li><a href="../sessions/04-writing-detection-logic-in-spl/files/gmb-sysmon.json" download>Lab 04: Gulf Meridian Bank Sysmon process creation events, 17 November 2026 (JSON lines)</a></li><li><a href="../sessions/04-writing-detection-logic-in-spl/files/sigma-template.txt" download>Lab 04: Sigma rule template (text)</a></li><li><a href="../sessions/04-writing-detection-logic-in-spl/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this lab you will be able to:</p>
+<ul>
+<li><strong>DE101-S04-O1</strong> Build detections from the core SPL
+patterns: filter, aggregate, threshold, first-seen, rare-value,
+time-window.</li>
+<li><strong>DE101-S04-O3</strong> Avoid the common logic errors: wrong
+time window, unbounded wildcards, case and encoding evasion, counting
+the wrong thing.</li>
+<li><strong>DE101-S04-O4</strong> Add context at search time: asset and
+identity lookups, severity, technique tags.</li>
+<li><strong>DE101-S04-O5</strong> Write logic another analyst can read,
+with a stated assumption for every constant.</li>
+</ul>
+<p>Time: about 60 minutes of work in class, followed by a 10-minute
+debrief, or about 2 hours on your own. No SIEM is needed.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Gulf Meridian Bank is a fictional UAE bank. Its SOC lead, Karim
+Nassar, has approved three detection requirements from the team's
+backlog and wants them written, tested and ready for review by the end
+of the week:</p>
+<ol type="1">
+<li>A successful logon that follows a run of failed logons for the same
+account from the same source.</li>
+<li>PowerShell started with an encoded command by anything other than
+the bank's approved deployment agent.</li>
+<li>A new Windows service whose program file is outside the folders
+where the bank installs software.</li>
+</ol>
+<p>The bank has given you one working day of logs from its servers and
+workstations to build against: 17 November 2026, a Tuesday. It is a
+real-looking day. Most of it is ordinary work, and some of the ordinary
+work looks a lot like the behaviours above. Nobody has told you whether
+any of the three behaviours happened that day. Your detections have to
+say so, and say exactly which events.</p>
+<p>You are the detection engineer. For each requirement you write the
+logic in SPL and as a Sigma rule, apply the logic to the day's events,
+and justify what it selects and what it leaves out.</p>
+<h2 id="before-you-start">Before you start</h2>
+<p><strong>Files.</strong> Download these from this lesson's resources.
+Each set of events comes as a CSV and as JSON lines; the two files of a
+set hold the same events with the same <code>event_id</code> values, so
+use whichever suits your tool.</p>
+<ul>
+<li><code>gmb-windows-security.csv</code> and
+<code>gmb-windows-security.json</code>: Windows Security events 4624 (an
+account was successfully logged on), 4625 (an account failed to log on)
+and 4697 (a service was installed in the system).</li>
+<li><code>gmb-sysmon.csv</code> and <code>gmb-sysmon.json</code>: Sysmon
+event 1 (process creation).</li>
+<li><code>sigma-template.txt</code>: a Sigma rule template to copy for
+each task.</li>
+</ul>
+<p><strong>Time window.</strong> The files cover 17 November 2026 from
+00:00:00 UTC up to, but not including, 18 November 2026 00:00:00 UTC.
+Every time in the files is UTC, in the <code>timestamp_utc</code>
+column, written <code>YYYY-MM-DD HH:MM:SS</code>. The bank's offices
+work 08:00 to 17:00 Gulf Standard Time (UTC+4), which is 04:00 to 13:00
+UTC.</p>
+<p><strong>Columns.</strong> Each file has a header row.</p>
+<ul>
+<li><code>event_id</code> is the course's id for one event, such as
+<code>GMB-SEC-000123</code> or <code>GMB-SMN-000123</code>. These are
+the ids you report. They are not Windows event numbers.</li>
+<li><code>windows_event_code</code> is the Windows event number (4624,
+4625 or 4697 in the Security file; 1 in the Sysmon file).</li>
+<li><code>host</code> is the computer that logged the event.</li>
+<li>The other columns are named as in Microsoft's documentation for each
+event, for example <code>TargetUserName</code>, <code>IpAddress</code>,
+<code>LogonType</code>, <code>ServiceName</code> and
+<code>ServiceFileName</code> in the Security file, and
+<code>Image</code>, <code>CommandLine</code>, <code>User</code> and
+<code>ParentImage</code> in the Sysmon file. A column that does not
+apply to an event is empty, and some fields hold <code>-</code> where
+there is no value.</li>
+</ul>
+<p><strong>Method without a SIEM.</strong> Open each CSV in a
+spreadsheet (or the JSON lines in a text editor or script, if you
+prefer). Before you start:</p>
+<ul>
+<li>Freeze the header row and turn on filters for every column.</li>
+<li>Check that <code>timestamp_utc</code> has been read as a date and
+time, not as text: sort it and check that the order is correct, and that
+a formula such as adding one minute to a cell gives a sensible result.
+If it is text, convert the column with your spreadsheet's date
+conversion before using any time comparison.</li>
+<li>Keep the original order recoverable: the <code>event_id</code>
+values are in time order, so sorting by <code>event_id</code> restores
+it.</li>
+<li>Several of the bank's rules compare names without regard to letter
+case. Check how your spreadsheet treats case before you rely on a filter
+or a count-if: in two empty cells type <code>ADM-TEST</code> and
+<code>adm-test</code> and count one with a count-if whose condition is
+the other. If your program does not treat them as equal, add helper
+columns that lower the names with a <code>LOWER</code> function and
+compare those instead.</li>
+</ul>
+<p>Each task below gives the bank's rule for that detection, exactly.
+Your result must follow the rule as written: where a rule says
+"exactly", "at least" or "before", it means it.</p>
+<h2 id="tasks">Tasks</h2>
+<h3 id="task-1-successful-logon-after-repeated-failures">Task 1:
+successful logon after repeated failures</h3>
+<p><strong>The bank's rule.</strong> Detect a successful logon (event
+4624) that is preceded, in the 10 minutes before it, by at least 10
+failed logons (event 4625) for the same account from the same
+<code>IpAddress</code>.</p>
+<ul>
+<li>"The same account" means the same <code>TargetUserName</code>,
+compared without regard to letter case.</li>
+<li>"The same <code>IpAddress</code>" means exactly the same value in
+the <code>IpAddress</code> column.</li>
+<li>"In the 10 minutes before it" means a failure whose time is at or
+after the success's time minus 10 minutes, and before the success's
+time.</li>
+<li><code>Status</code>, <code>SubStatus</code> and
+<code>LogonType</code> are not part of the rule.</li>
+<li>The result is the successful logons. The failed logons are evidence
+for each result, not results themselves.</li>
+</ul>
+<p><strong>Spreadsheet method.</strong> In
+<code>gmb-windows-security.csv</code>, add a helper column. On each row
+whose <code>windows_event_code</code> is 4624, it counts the rows with
+<code>windows_event_code</code> 4625, the same
+<code>TargetUserName</code>, the same <code>IpAddress</code>, and a
+<code>timestamp_utc</code> at or after this row's time minus 10 minutes
+and before this row's time. A count-if function with several conditions
+does this. In a spreadsheet where <code>timestamp_utc</code> is column
+B, <code>windows_event_code</code> column D, <code>TargetUserName</code>
+column H and <code>IpAddress</code> column R (check your own header
+row), the formula in row 2 is:</p>
+<pre class="text"><code>=IF(D2=4624, COUNTIFS($D:$D, 4625, $H:$H, H2, $R:$R, R2, $B:$B, &quot;&gt;=&quot;&amp;(B2-TIME(0,10,0)), $B:$B, &quot;&lt;&quot;&amp;B2), &quot;&quot;)</code></pre>
+<p>Fill it down, then filter the helper column for 10 or more.
+Alternatively, pivot the 4625 rows by <code>TargetUserName</code> and
+<code>IpAddress</code> to find the large groups, then, for each large
+group, sort its rows by time and check each 4624 for that account and
+address, counting the failures in the 10 minutes before it.</p>
+<ol type="1">
+<li>Write the detection logic in SPL, ending with the triage fields, a
+severity and an ATT&amp;CK technique tag (Lesson S04-L04).</li>
+<li>Write the same detection as a Sigma rule from
+<code>sigma-template.txt</code>. Sigma's core rule format cannot say
+"followed by" on its own; express what you can (for example with a
+correlation rule) and state in the rule's description what it does not
+express.</li>
+<li>Apply the rule to <code>gmb-windows-security</code> and record the
+number of qualifying successful logons and the <code>event_id</code> of
+each one.</li>
+<li>Justify your logic: give the assumption behind each constant (the 10
+failures, the 10 minutes, the choice of what to group by), name at least
+two kinds of event in the file that a simpler version of the logic would
+have selected and say which condition of yours excludes each, and name
+one blind spot.</li>
+</ol>
+<h3 id="task-2-encoded-powershell-outside-the-deployment-agent">Task 2:
+encoded PowerShell outside the deployment agent</h3>
+<p><strong>The bank's rule.</strong> Detect a process start (Sysmon
+event 1) where all three of these hold:</p>
+<ul>
+<li><strong>The program is PowerShell</strong>: the file name at the end
+of <code>Image</code> (after the last backslash) is
+<code>powershell.exe</code> or <code>pwsh.exe</code>, in any letter
+case.</li>
+<li><strong>The command line uses the encoded-command
+parameter</strong>: a word in <code>CommandLine</code> (words are
+separated by spaces; ignore double quotes) is
+<code>-EncodedCommand</code> or any shortened form of it from
+<code>-enc</code> upwards, in any letter case. So <code>-enc</code>,
+<code>-enco</code>, <code>-encod</code> and so on up to
+<code>-encodedcommand</code> all count; a word that starts
+<code>-enc</code> but then differs from <code>-encodedcommand</code>, or
+a word shorter than <code>-enc</code>, does not.</li>
+<li><strong>The parent is not the approved agent</strong>:
+<code>ParentImage</code> is not exactly
+<code>C:\Program Files\Meridian\DeployAgent\mdagent.exe</code>, compared
+without regard to letter case. That full path is the only approved
+source of encoded commands at the bank.</li>
+</ul>
+<p><strong>Spreadsheet method.</strong> In <code>gmb-sysmon.csv</code>,
+filter <code>Image</code> for values ending in
+<code>powershell.exe</code> or <code>pwsh.exe</code>. Then filter
+<code>CommandLine</code> for text containing <code>-enc</code>. Read
+each remaining command line and check whether the matching word is the
+parameter as the rule defines it. Finally, remove the rows whose
+<code>ParentImage</code> is exactly the approved agent path, character
+for character apart from letter case.</p>
+<ol type="1">
+<li>Write the detection logic in SPL, ending with the triage fields, a
+severity and an ATT&amp;CK technique tag (Lesson S04-L04).</li>
+<li>Write the same detection as a Sigma rule from
+<code>sigma-template.txt</code>.</li>
+<li>Apply the rule to <code>gmb-sysmon</code> and record the number of
+matching process starts and the <code>event_id</code> of each one.</li>
+<li>Justify your logic: give the assumption behind each constant (the
+program names, the parameter forms, the approved parent), name at least
+two kinds of event in the file that a simpler version of the logic would
+have selected and say which condition of yours excludes each, and name
+one blind spot.</li>
+</ol>
+<h3 id="task-3-new-service-outside-the-approved-folders">Task 3: new
+service outside the approved folders</h3>
+<p><strong>The bank's rule.</strong> Detect a new service (event 4697)
+whose <code>ServiceFileName</code> does not start with one of the
+approved folders: <code>C:\Windows\</code>,
+<code>C:\Program Files\</code> or <code>C:\Program Files (x86)\</code>.
+Ignore a leading double quote at the start of
+<code>ServiceFileName</code>, and ignore letter case. A service whose
+file is anywhere else needs review.</p>
+<p><strong>Spreadsheet method.</strong> In
+<code>gmb-windows-security.csv</code>, filter
+<code>windows_event_code</code> for 4697. Then read, or filter,
+<code>ServiceFileName</code> for values that do not begin, after any
+leading double quote, with one of the approved folders.</p>
+<ol type="1">
+<li>Write the detection logic in SPL, ending with the triage fields, a
+severity and an ATT&amp;CK technique tag (Lesson S04-L04).</li>
+<li>Write the same detection as a Sigma rule from
+<code>sigma-template.txt</code>.</li>
+<li>Apply the rule to <code>gmb-windows-security</code> and record the
+number of matching new-service events and the <code>event_id</code> of
+each one.</li>
+<li>Justify your logic: give the assumption behind each constant (the
+three folders, the quote and case handling), name at least two kinds of
+event in the file that a simpler or differently written version of the
+logic would have selected and say which part of yours excludes each, and
+name one blind spot.</li>
+</ol>
+<h2 id="what-to-submit">What to submit</h2>
+<p><strong>The limit.</strong> One answer holds at most 20,000
+characters, counting spaces and line ends, and no attachment. Text
+beyond that is lost, and you may see no warning. Keep yours under
+18,000.</p>
+<p>Submit one answer through the practical "Lab 04 deliverable" on the
+platform. For each of the three detections, give:</p>
+<ol type="1">
+<li><strong>The logic in SPL</strong>, laid out one command per line as
+in Lesson S04-L05, ending with the triage fields, a severity and an
+ATT&amp;CK technique tag.</li>
+<li><strong>The Sigma rule</strong>, copied from your filled-in
+template.</li>
+<li><strong>The result on the course dataset</strong>: the count, and
+the <code>event_id</code> value of every matching event.</li>
+<li><strong>A short justification</strong> (about 150 to 250 words): the
+assumption behind each constant, the look-alike events your logic had to
+exclude (events that resemble the behaviour closely enough for a simpler
+version of the logic to select them, but are not it) and the condition
+that excludes each, and one blind spot.</li>
+</ol>
+<p>The SPL is marked as written logic. You do not need to have run it,
+and you do not need Splunk for any part of the lab.</p>
+<h2 id="if-you-have-splunk">If you have Splunk</h2>
+<p>This section is optional. Everything above can be completed from the
+files alone, and the correct answers are the same whichever path you
+use.</p>
+<ul>
+<li>Load <code>gmb-windows-security.json</code> and
+<code>gmb-sysmon.json</code> into an index named <code>de101</code>,
+with the source type <code>de101:security</code> for the Security events
+and <code>de101:sysmon</code> for the Sysmon events. These are course
+names, not source types created by a Splunk add-on. See Splunk's own
+documentation on getting data in for how to upload a file and set its
+index and source type.</li>
+<li>Take each event's time from <code>timestamp_utc</code>, which is UTC
+in the format <code>%Y-%m-%d %H:%M:%S</code>. After loading, check that
+an event such as the first row of each file shows the right time, and
+that the event count matches the number of rows in the file, before you
+write any search.</li>
+<li>Search with the time range set to cover 17 November 2026 from 00:00
+to 24:00 UTC, or to All time, since the index holds only that day. The
+<code>timestamp_utc</code> field is always UTC; if the times Splunk
+displays differ from it, compare with <code>timestamp_utc</code> rather
+than the displayed time.</li>
+<li>If your search gives a different result from your spreadsheet, treat
+the difference as a finding: work out which event is in one result and
+not the other, and which of the two methods applied the bank's rule
+correctly.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>4624(S): An account was successfully logged on</em>, Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624</a></li>
+<li><em>4625(F): An account failed to log on</em>, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625</a></li>
+<li><em>4697(S): A service was installed in the system</em>, Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697</a></li>
+<li><em>Sysmon</em>, Microsoft Sysinternals: <a
+href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon</a></li>
+<li><em>about_PowerShell_exe</em> (Windows PowerShell 5.1), Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+<li><em>streamstats</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-L05.html">← S04-L05 — Readable logic and stated assumptions</a><a href="S05-L01.html">S05-L01 — Writing Sigma rules and what converts →</a></nav></main></body></html>

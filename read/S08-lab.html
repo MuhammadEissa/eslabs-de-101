@@ -1,0 +1,336 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 08 — Measure and tune a noisy detection | DE 101</title><meta name="description" content="Session 08: Testing, Validation and Tuning"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/08-testing-validation-and-tuning/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 08: Testing, Validation and Tuning</p><h1>Lab 08 — Measure and tune a noisy detection</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/08-testing-validation-and-tuning/files/gmb8-alerts.csv" download>GMB-DET-045 alerts, 30 days (CSV)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/gmb8-alerts.json" download>GMB-DET-045 alerts, 30 days (JSON lines)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/gmb8-events.csv" download>Sysmon events behind the alerts (CSV)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/gmb8-events.json" download>Sysmon events behind the alerts (JSON lines)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/gmb8-ir-timeline.csv" download>Incident response timeline (CSV)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/gmb8-ir-timeline.json" download>Incident response timeline (JSON lines)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/sigma-template.txt" download>Sigma rule template (TXT)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/tuning-record-template.txt" download>Tuning record template (TXT)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/files/test-record-template.txt" download>Detection test record template (TXT)</a></li><li><a href="../sessions/08-testing-validation-and-tuning/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this lab you will be able to:</p>
+<ul>
+<li><strong>DE101-S08-O3</strong> Measure quality: true and false
+positives, precision, recall, and what each costs the SOC</li>
+<li><strong>DE101-S08-O4</strong> Tune with evidence: scope the
+exclusion, record the reason, set a review date</li>
+</ul>
+<p>Time: about 90 to 100 minutes of work in all, of which 60 are in
+class, followed by a 10-minute debrief. In class you do Tasks 1 to 3 and
+start Task 4; you <strong>finish Tasks 4 and 5 as homework</strong>
+before Session 09. Working alone from the start, allow about 2.5 hours.
+No SIEM is needed.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Gulf Meridian Bank is a fictional UAE bank. One of its inherited
+detections is <strong>GMB-DET-045, Scheduled task tool used
+(schtasks.exe)</strong>, severity medium. It was written in April 2026,
+after scheduled tasks were used for persistence in incidents at the
+bank. The analyst who wrote it has left. Nobody has measured it or tuned
+it, and the bank does not count it as coverage, because everyone agrees
+that it is too noisy.</p>
+<p>Its logic is one line: any Sysmon event 1 (process creation) whose
+<code>Image</code> ends with <code>\schtasks.exe</code>. It runs every
+15 minutes over the previous 15 minutes and raises one alert per host,
+user and parent process in each run. It is meant to find a task being
+created or changed by someone who should not.</p>
+<p>Rana Saleh, the bank's detection engineer, does not want to retire it
+on a feeling. She asks you to measure it, tune it, and show the figures
+before and after. Karim Nassar, the SOC lead, has set one condition:
+<strong>the tuned detection must keep every true positive.</strong></p>
+<h2 id="before-you-start">Before you start</h2>
+<p><strong>Files.</strong> Download these from this lesson's resources.
+Each data set comes as a CSV and as JSON lines with the same rows; use
+whichever suits your tool.</p>
+<ul>
+<li><code>gmb8-alerts.csv</code> and <code>.json</code>: one row per
+alert, with the analyst's record: <code>disposition</code>,
+<code>minutes_to_triage</code>, <code>related_alert_id</code> and
+<code>analyst_note</code>.</li>
+<li><code>gmb8-events.csv</code> and <code>.json</code>: the Sysmon
+events behind the alerts. <code>alert_id</code> says which alert an
+event belongs to. An alert can have more than one event.</li>
+<li><code>gmb8-ir-timeline.csv</code> and <code>.json</code>: the
+incident response team's timeline for its cases in the same 30 days,
+including the log of a red team exercise. The team did not always work
+from an alert, so <code>related_alert_id</code> is often empty.</li>
+<li><code>sigma-template.txt</code>: a Sigma rule template to copy.</li>
+<li><code>tuning-record-template.txt</code>: a blank record for your
+measures and exclusions.</li>
+<li><code>test-record-template.txt</code> belongs to Lesson S08-L02. You
+do not need it here.</li>
+</ul>
+<p><strong>Time window.</strong> Alerts raised from 22 November to 21
+December 2026, 30 days. All times are UTC, written
+<code>YYYY-MM-DD HH:MM:SS</code>.</p>
+<p><strong>Where the data comes from.</strong> The head office
+workstation group, the core data centre servers and the domain
+controllers. Branch workstations and the other member servers do not run
+Sysmon.</p>
+<p><strong>What an event shows.</strong> The command that was run, not
+whether it succeeded. Microsoft's page for <code>schtasks create</code>
+says "Only Administrators can schedule tasks, regardless of the value of
+the /ru parameter." Do not write that a command worked because you see
+it started.</p>
+<p><strong>What the <code>disposition</code> column holds.</strong> The
+bank's queue has one field for the outcome of an alert, and the file
+keeps it as the analysts left it. Lesson S08-L03 keeps two facts apart:
+the disposition an analyst records, and the <strong>measurement
+class</strong> (of concern or not of concern) that you work out to
+measure the detection. The table says which class each label gives when
+you count the record as it stands. The label <code>true_positive</code>
+in this column covers intruders and the red team together, because the
+queue had nowhere to note the difference.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Label in the column</th>
+<th>What the bank's analysts used it for</th>
+<th>Class as recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>true_positive</code></td>
+<td>A command to create or change a scheduled task, run by an intruder
+or by the red team acting as one</td>
+<td>Of concern</td>
+</tr>
+<tr class="even">
+<td><code>benign_true_positive</code></td>
+<td>The bank's own work</td>
+<td>Not of concern</td>
+</tr>
+<tr class="odd">
+<td><code>false_positive</code></td>
+<td>The bank's own work. The bank's analysts used this label and
+<code>benign_true_positive</code> for the same thing, so neither is an
+error on the bank's own work</td>
+<td>Not of concern</td>
+</tr>
+<tr class="even">
+<td><code>duplicate</code></td>
+<td>The same activity as the alert in <code>related_alert_id</code></td>
+<td>The same side as that alert</td>
+</tr>
+<tr class="odd">
+<td><code>no_action</code></td>
+<td>Closed without a decision</td>
+<td>Not of concern</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The counting rule.</strong></p>
+<ol type="1">
+<li>Count alerts, not events.</li>
+<li>Every alert is on one side of one line: of concern or not of
+concern. Only alerts of concern count as true positives. All the others
+count against the detection, as false positives, because an analyst
+spent time and there was nothing to respond to.</li>
+<li><strong>As recorded:</strong> take each alert's class from its label
+as it stands, by the table above.</li>
+<li>Red team activity counts as of concern here, because it stands in
+for an intruder and shows whether the detection would see one. It is
+still authorised activity: in Session 01's terms its disposition is
+"benign true positive", and counting it does not change that. Lesson
+S01-L05 noted that a team must choose how to count authorised tests and
+write it down: this is the choice for this lab.</li>
+<li><strong>As reviewed:</strong> an alert is of concern if one of its
+events matches a timeline row whose <code>activity</code> is
+<code>Scheduled task command run</code>, unless that case's closing row
+says it was the bank's own work. Every other alert is not of
+concern.</li>
+<li>A timeline row <strong>matches</strong> an event when the event's
+<code>host</code> equals the row's <code>host</code>, its
+<code>timestamp_utc</code> equals the row's <code>timestamp_utc</code>,
+and its <code>CommandLine</code> equals the row's <code>detail</code>,
+all as written. If your spreadsheet shows the times in another format
+after opening the files, import the time columns as text, or compare in
+the JSON files with a text editor. The alert that matches is the one in
+that event's <code>alert_id</code>.</li>
+<li>A <strong>class correction</strong> is an alert whose reviewed class
+differs from its class as recorded. An alert that turns out to be of
+concern <strong>counts as</strong> a true positive in the reviewed
+measures. An alert that turns out not to be of concern counts as a false
+positive. You are changing how the alert is counted. You are not
+relabelling it: the <code>disposition</code> column stays as it is,
+because the lab's file is a fixed extract that you do not edit; in a
+live queue, the analyst would also correct a disposition that is
+wrong.</li>
+<li>Do not re-sort alerts between <code>benign_true_positive</code>,
+<code>false_positive</code> and <code>no_action</code>. They have the
+same class, it changes no measure, and it is not a class
+correction.</li>
+</ol>
+<p><strong>The measures.</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Measure</th>
+<th>How to work it out</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Precision</td>
+<td>True positives divided by all alerts, as a percentage with one
+decimal</td>
+</tr>
+<tr class="even">
+<td>Alert volume</td>
+<td>Alerts divided by 30 days</td>
+</tr>
+<tr class="odd">
+<td>Recall estimate</td>
+<td>Known instances that raised an alert, divided by all known
+instances. The known instances are the timeline rows with activity
+<code>Scheduled task command run</code>, without cases closed as the
+bank's own work. Always give both counts with the percentage</td>
+</tr>
+<tr class="even">
+<td>Analyst time</td>
+<td>The sum of <code>minutes_to_triage</code>, in hours with one
+decimal</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The tuning rule.</strong> A tuning is a list of changes. A
+change either narrows the logic or excludes something. An event is
+dropped if it fails a logic change or meets every condition of an
+exclusion. An alert goes away only when all its events are dropped.
+Every exclusion states its exact conditions, its scope, the reason with
+evidence, the blind spot it opens and a review date. The tuned detection
+must keep every reviewed true positive.</p>
+<p><strong>Method without a SIEM.</strong> Work on copies of the files,
+because you will delete rows.</p>
+<ul>
+<li><em>Count the labels.</em> In <code>gmb8-alerts.csv</code>, make a
+pivot of <code>disposition</code> with Count of <code>alert_id</code>.
+For the duplicates, look up the disposition of
+<code>related_alert_id</code>.</li>
+<li><em>Match the timeline.</em> For each
+<code>Scheduled task command run</code> row of
+<code>gmb8-ir-timeline.csv</code>, filter <code>gmb8-events.csv</code>
+by <code>host</code> and compare <code>timestamp_utc</code> and
+<code>CommandLine</code>. The matching row's <code>alert_id</code> is
+the alert.</li>
+<li><em>Find the causes.</em> In <code>gmb8-events.csv</code>, make a
+pivot with <code>ParentImage</code> and <code>User</code> as rows and a
+distinct count of <code>alert_id</code>. Accounts of the same kind
+differ only in their number, such as <code>fin.analyst01</code> and
+<code>fin.analyst02</code>: add their rows together. If your spreadsheet
+has no distinct count, delete the rows with a repeated
+<code>alert_id</code> in another copy of the file first, then count.
+Then read the <code>CommandLine</code> values in each group.</li>
+<li><em>Tune.</em> In a copy of <code>gmb8-events.csv</code>, filter for
+the rows a change drops, using the text filters "contains", "does not
+contain", "begins with" and "equals", on more than one column where the
+exclusion has more than one condition. <strong>Before you delete
+anything, look for the <code>alert_id</code> of each true positive in
+the filtered rows. If one is there, the change is too broad.</strong>
+Then delete the filtered rows. When every change has been applied, the
+alerts left are the different <code>alert_id</code> values in the rows
+that remain.</li>
+<li><em>Add up the time.</em> For the alerts left, look up
+<code>minutes_to_triage</code> in <code>gmb8-alerts.csv</code> and add
+it up.</li>
+</ul>
+<h2 id="tasks">Tasks</h2>
+<ol type="1">
+<li><strong>Measure the detection as recorded</strong> (9 minutes, in
+class). Using the dispositions as they stand, give the number of alerts,
+true positives and false positives, the precision, the alert volume and
+the analyst time.</li>
+<li><strong>Review the record</strong> (17 minutes, in class). Match the
+timeline to the events. List every class correction: the
+<code>alert_id</code>, the recorded label, how the alert counts as
+reviewed (true positive or false positive), and why. Give the same
+measures as reviewed. Then give the recall estimate with both counts,
+name the known instances that raised no alert by their
+<code>entry_id</code>, and say why each was missed.</li>
+<li><strong>Find the causes of the noise</strong> (14 minutes, in
+class). Sort the alerts that are not of concern into causes. For each
+cause worth acting on, give its number of alerts and how you recognise
+it. If you find a true positive inside a group, name it and do not count
+it as noise.</li>
+<li><strong>Tune the detection</strong> (20 minutes in class, about 20
+at home). In class, choose your first changes, check them against the
+true positives and write the full record for two exclusions. Finish the
+rest at home. Write your list of changes in the order you apply them.
+Check each one against the true positives before you accept it. For
+every exclusion, complete the five statements: exact conditions, scope,
+reason with evidence, blind spot, review date. Write the tuned logic in
+SPL and as a Sigma rule.</li>
+<li><strong>Measure again and defend it</strong> (about 10 minutes, at
+home). Give the same measures after tuning, on the same 30 days, and the
+<code>alert_id</code> of every true positive kept. Say what happened to
+the recall estimate and why. Then name one broad exclusion that you
+considered and rejected, how many alerts it would remove, and which true
+positives it would lose.</li>
+</ol>
+<p>There is more than one good tuning. Yours is judged on the evidence,
+on the scope of each exclusion and on whether every true positive
+survives, not on reaching a particular number. Stop when another
+exclusion would cost more than it saves, and say why you stopped
+there.</p>
+<h2 id="what-to-submit">What to submit</h2>
+<p><strong>The limit.</strong> One answer holds at most 20,000
+characters, counting spaces and line ends, and no attachment. Text
+beyond that is lost, and you may see no warning. Keep yours under
+18,000.</p>
+<p>Submit the practical "Lab 08 deliverable" with:</p>
+<ul>
+<li><strong>Before:</strong> the measures as recorded and as reviewed
+(alerts, true positives, false positives, precision, alert volume,
+analyst time), with every class correction: the <code>alert_id</code>,
+the recorded label, how it counts as reviewed, and why.</li>
+<li><strong>The causes of the noise</strong>, each with its number of
+alerts and how you recognise it.</li>
+<li><strong>The tuned logic</strong> in SPL and in Sigma, and for each
+exclusion its exact conditions, scope, reason with evidence, blind spot
+and review date.</li>
+<li><strong>After:</strong> the same measures after tuning, and the
+<code>alert_id</code> of every true positive kept.</li>
+<li><strong>One broad exclusion you rejected</strong>, with the true
+positives it would lose.</li>
+<li><strong>The recall estimate</strong> before and after, with both
+counts, the instances that raised no alert, and why each was
+missed.</li>
+</ul>
+<p>The SPL is marked as written logic. You do not need to have run
+it.</p>
+<h2 id="if-you-have-splunk">If you have Splunk</h2>
+<p>This section is optional. Everything above can be completed from the
+files alone, and the correct answers are the same whichever path you
+use.</p>
+<ul>
+<li>Load the three JSON files into an index named <code>de101</code>,
+with the source types <code>de101:alerts</code> for
+<code>gmb8-alerts.json</code>, <code>de101:sysmon</code> for
+<code>gmb8-events.json</code> and <code>de101:ir</code> for
+<code>gmb8-ir-timeline.json</code>. These are course names, not source
+types created by a Splunk add-on. See Splunk's own documentation on
+getting data in for how to upload a file and set its index and source
+type.</li>
+<li>Take each event's time from <code>raised_utc</code> in the alerts
+file and from <code>timestamp_utc</code> in the other two. Both are UTC
+in the format <code>%Y-%m-%d %H:%M:%S</code>.</li>
+<li>If you loaded the Session 04 or Session 06 Sysmon files into the
+same index and source type, limit the time range to 22 November to 21
+December 2026 and check that your event count equals the number of rows
+in <code>gmb8-events.csv</code>.</li>
+<li>The files have a field named <code>host</code>, which is also the
+name of a Splunk default field. After loading, check that searching for
+one host from the file returns its rows.</li>
+<li>If your search gives a different result from your spreadsheet, treat
+the difference as a finding: work out which alert is in one result and
+not in the other, and which method applied the rules above
+correctly.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Scheduled Task/Job: Scheduled Task (T1053.005)</em>, ATT&amp;CK
+v20.1, MITRE: <a
+href="https://attack.mitre.org/techniques/T1053/005/">https://attack.mitre.org/techniques/T1053/005/</a></li>
+<li><em>schtasks commands</em>, Windows Server documentation, Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks">https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks</a></li>
+<li><em>schtasks create</em>, Windows Server documentation, Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create">https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create</a></li>
+<li><em>Sysmon</em>, Sysinternals, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S08-L05.html">← S08-L05 — Keeping detections working</a><a href="S09-L01.html">S09-L01 — Correlating weak signals across sources →</a></nav></main></body></html>

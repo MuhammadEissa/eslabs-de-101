@@ -1,0 +1,183 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exercise 01 — Critique five alerts and rank them | DE 101</title><meta name="description" content="Session 01: Detection Engineering Fundamentals"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/01-detection-engineering-fundamentals/exercise.md">View on GitHub</a></div></div><main><p class="ses">Session 01: Detection Engineering Fundamentals</p><h1>Exercise 01 — Critique five alerts and rank them</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/01-detection-engineering-fundamentals/files/gmb-alerts.csv" download>Exercise 01: five Gulf Meridian Bank alerts to critique (CSV)</a></li><li><a href="../sessions/01-detection-engineering-fundamentals/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this exercise you will be able to:</p>
+<ul>
+<li><strong>DE101-S01-O4</strong> Read an existing alert and name its
+goal, its data source, its likely false positives and its blind
+spots.</li>
+<li><strong>DE101-S01-O3</strong> Use the Pyramid of Pain to compare
+indicator-based and behaviour-based detections.</li>
+<li><strong>DE101-S01-O5</strong> Describe the properties of a good
+detection: accurate, resilient, explainable, actionable, affordable to
+run.</li>
+</ul>
+<p>Time: about 53 minutes in class (about 43 minutes of work and 10
+minutes of discussion), or about 1 hour on your own.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Gulf Meridian Bank is a fictional UAE bank. Its SOC has 140 scheduled
+detections, most of them undocumented. The SOC lead, Karim Nassar, has
+asked the detection engineering team for a written critique of five
+detections before next month's review, where each one will be kept,
+rebuilt or retired. He wants to know, for each: what it is really for,
+what it reads, what it wrongly catches, what it misses, and how it
+compares with the other four.</p>
+<p>You are the detection engineer writing that critique. You have the
+detection records exported from the SIEM, with the last 30 days of alert
+counts and the analysts' feedback. You do not have access to the SIEM
+itself.</p>
+<h2 id="before-you-start">Before you start</h2>
+<ul>
+<li><strong>File:</strong> open <code>gmb-alerts.csv</code> from this
+lesson's resources in a spreadsheet or a text editor. It has one row per
+detection, five rows in total.</li>
+<li><strong>Columns:</strong> <code>alert_id</code>, <code>name</code>,
+<code>logic_in_plain_words</code>, <code>data_source</code>,
+<code>schedule</code>, <code>severity</code>, <code>attack_tags</code>
+(ATT&amp;CK technique identifiers the owner tagged; blank if none),
+<code>documentation</code> (what is written down about the detection),
+<code>alerts_last_30_days</code>, <code>alerts_previous_90_days</code>,
+<code>analyst_feedback</code> (the analysts' own words),
+<code>change_notes</code> (dated changes to the detection and to the
+systems around it), <code>created</code>, <code>last_modified</code> and
+<code>owner</code>.</li>
+<li><strong>Time window:</strong> "last 30 days" is 22 November 2026 to
+21 December 2026. "Previous 90 days" is 24 August 2026 to 21 November
+2026.</li>
+<li><strong>Method:</strong> read each row in full, including the
+feedback and the change notes, compare the rows with each other and the
+dates with the time window, and apply the seven-step method from Lesson
+S01-L04 (name, logic in plain words, goal, data source, false positives,
+blind spots, write it down). Use the Pyramid of Pain from Lesson S01-L03
+to place each detection, and the five properties from Lesson S01-L05 to
+compare them. Everything you need is in the file and the lessons; no
+SIEM or other tool is required.</li>
+<li><strong>Ranking rule:</strong> rank the five detections from 1 (the
+best detection) to 5 (the weakest), judged on the five properties as a
+whole. A detection that is well designed but currently broken may rank
+above one that works but is poorly designed, or below it: either is
+acceptable if your reason says which properties decided it.</li>
+</ul>
+<h2 id="tasks">Tasks</h2>
+<ol type="1">
+<li>For each detection, state its <strong>goal</strong> in one sentence:
+the behaviour it actually catches, based on its logic rather than its
+name, and why the bank would care about that behaviour. Where the name
+promises more or less than the logic delivers, say so.</li>
+<li>For each detection, name its <strong>data source</strong> and the
+fields or values its logic depends on. Say whether the data appears to
+be arriving from everything in scope, and what in the file tells
+you.</li>
+<li>For each detection, place it on the <strong>Pyramid of Pain</strong>
+and say whether it is indicator-based or behaviour-based. State what an
+attacker would have to change for it to miss.</li>
+<li>For each detection, list its <strong>likely false
+positives</strong>: the legitimate activity that matches its logic. Use
+the alert counts and the analyst feedback as evidence where they
+exist.</li>
+<li>For each detection, list its <strong>blind spots</strong>: at least
+two per detection, drawn from the data, from the assumptions behind its
+constants, and from evasion.</li>
+<li>Two of the five detections are related to each other. Which two, and
+what is the relationship? What would you recommend the SOC do about
+it?</li>
+<li><strong>Rank</strong> the five detections from 1 to 5 under the
+ranking rule above, with a one-sentence reason for each placing that
+names the property or properties that decided it.</li>
+<li>For your rank-5 detection, say in two or three sentences whether you
+would rebuild it or retire it, and why.</li>
+</ol>
+<p>If you work in a pair or a small group, agree a group ranking but
+write your own critique.</p>
+<h3 id="worksheet">Worksheet</h3>
+<p>Copy this table into your answer, one row per detection.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Detection</th>
+<th>Goal</th>
+<th>Data source</th>
+<th>Pyramid level and type</th>
+<th>Likely false positives</th>
+<th>Blind spots</th>
+<th>Rank and reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GMB-DET-012</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>GMB-DET-019</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>GMB-DET-024</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>GMB-DET-027</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>GMB-DET-033</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-to-submit">What to submit</h2>
+<p><strong>The limit.</strong> One answer holds at most 20,000
+characters, counting spaces and line ends, and no attachment. Text
+beyond that is lost, and you may see no warning. Keep yours under
+18,000.</p>
+<p>Submit everything as text in the <strong>Exercise 01
+deliverable</strong> practical, using the template there. For each of
+the five detections:</p>
+<ul>
+<li>its goal;</li>
+<li>its data source;</li>
+<li>its likely false positives;</li>
+<li>its blind spots;</li>
+<li>its rank, with a one-sentence reason.</li>
+</ul>
+<p>Tasks 3, 6 and 8 inform your critique and the class discussion;
+include their conclusions in your goal, blind spots and rank reasons
+where they are relevant. Use only the fictional bank in the scenario; do
+not include real employer names, detections or data.</p>
+<h2 id="references">References</h2>
+<ul>
+<li>David J Bianco, <em>The Pyramid of Pain</em>, 2013 (revised 2014),
+Enterprise Detection &amp; Response blog: <a
+href="https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html">https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html</a></li>
+<li><em>MITRE ATT&amp;CK</em> (Enterprise, v20.1, 2026), The MITRE
+Corporation: <a
+href="https://attack.mitre.org/">https://attack.mitre.org/</a></li>
+<li>Lessons S01-L03 (Indicators, behaviours and the Pyramid of Pain),
+S01-L04 (Reading an existing alert) and S01-L05 (What makes a good
+detection) in this session.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S01-L05.html">← S01-L05 — What makes a good detection</a><a href="S02-L01.html">S02-L01 — Navigating MITRE ATT&amp;CK →</a></nav></main></body></html>

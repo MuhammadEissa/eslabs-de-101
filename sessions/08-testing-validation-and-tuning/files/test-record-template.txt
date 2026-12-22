@@ -1,0 +1,41 @@
+DE 101 SESSION 08: DETECTION TEST RECORD
+Fill in every line marked * before you run the test.
+
+WHAT IS TESTED
+ *Detection:
+ *Rule version (commit or tag):
+ *Test type (positive / variant / negative; rule test or end to end):
+
+WHAT IS DONE
+ *Exact action or command:
+ *Test GUID and source, if it comes from a library:
+ *Input arguments used (changed from the defaults?):
+ *Prerequisites:
+ *Every change the test makes:
+ *Cleanup steps:
+
+WHERE AND WHO
+ *Host, its build and agent version:
+ *Account and its type:
+ *Tester:
+ *Approved by (system owner, SOC lead) and for which time window:
+ *Who has been told:
+
+EXPECTED RESULT
+ *What must appear (or must not), where, and by when:
+
+WHEN (UTC)
+  Start:
+  End:
+  Cleanup done and confirmed:
+
+RESULT
+  Observed result:
+  Event ids and alert ids:
+  Disposition of the alert (authorised activity keeps the label benign true positive):
+  Measured as (of concern / not of concern):
+  Verdict (pass / fail / not executed / inconclusive):
+  If fail: the first broken link in the detection chain:
+  Limits (what this result does not show):
+  Follow-up, owner and date:
+  Repeat when:

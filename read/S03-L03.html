@@ -1,0 +1,546 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S03-L03 — Normalisation and common schemas | DE 101</title><meta name="description" content="Session 03: Telemetry and Data Sources"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/03-telemetry-and-data-sources/S03-L03-normalisation-and-common-schemas.md">View on GitHub</a></div></div><main><p class="ses">Session 03: Telemetry and Data Sources</p><h1>S03-L03 — Normalisation and common schemas</h1><h2 id="overview">Overview</h2>
+<p>The same fact arrives under different names from different sources: a
+command line is <code>CommandLine</code> in one log,
+<code>process</code> in a Splunk data model and
+<code>process.command_line</code> in Elastic's schema. A detection
+written against one set of names silently fails against another, with no
+error message. This lesson explains how normalisation solves that
+problem, compares the three schemas you are most likely to meet (Splunk
+CIM, Elastic ECS and OCSF), and shows why consistent fields decide
+whether a rule can move between sources and tools.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S03-O3</strong> Explain normalisation and common
+schemas (Splunk CIM, Elastic ECS, OCSF) and why field consistency
+decides whether a rule is portable</li>
+</ul>
+<h2 id="1-one-fact-many-names">1. One fact, many names</h2>
+<p>Take one fact a detection needs: the full command line of a process
+that started. Here is where it lives in sources and schemas this course
+uses (field names as each publisher documents them):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Where</th>
+<th>Field holding the command line</th>
+<th>Field holding the account</th>
+<th>Field holding the source address of a logon</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows Security 4688 / 4624</td>
+<td><code>CommandLine</code></td>
+<td><code>SubjectUserName</code> (4688), <code>TargetUserName</code>
+(4624)</td>
+<td><code>IpAddress</code> (4624)</td>
+</tr>
+<tr class="even">
+<td>Sysmon event 1</td>
+<td><code>CommandLine</code></td>
+<td><code>User</code></td>
+<td>not applicable</td>
+</tr>
+<tr class="odd">
+<td>Splunk CIM 8.9</td>
+<td><code>process</code> (Endpoint, Processes dataset)</td>
+<td><code>user</code></td>
+<td><code>src</code> (Authentication)</td>
+</tr>
+<tr class="even">
+<td>Elastic ECS 9.6.0</td>
+<td><code>process.command_line</code></td>
+<td><code>user.name</code></td>
+<td><code>source.ip</code></td>
+</tr>
+<tr class="odd">
+<td>OCSF 1.10.0</td>
+<td>the <code>process</code> object's <code>cmd_line</code> attribute
+(Process Activity class)</td>
+<td>the <code>user</code> object</td>
+<td>the <code>src_endpoint</code> object (Authentication)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The words differ, and so do the shapes. CIM uses flat names. ECS uses
+dotted names grouped into field sets (<code>process</code>,
+<code>user</code>, <code>source</code>). OCSF builds events from
+objects: a Process Activity event has a <code>process</code> object,
+which has a <code>cmd_line</code> attribute.</p>
+<p>Values differ too. A successful logon is Windows event 4624; in CIM's
+Authentication data model the <code>action</code> field takes one of the
+prescribed values <code>success</code>, <code>failure</code>,
+<code>pending</code> or <code>error</code>; ECS's
+<code>event.outcome</code> takes <code>failure</code>,
+<code>success</code> or <code>unknown</code>; OCSF's Authentication
+class uses <code>status_id</code>, where 1 is Success and 2 is
+Failure.</p>
+<p><strong>Normalisation</strong> (in this session's sense) is the work
+of mapping each source's fields and values onto one shared set of names
+and values, so that a search or rule written once works for every source
+mapped to that set. It is a broader idea than to
+<strong>normalise</strong> a single value, which means to convert values
+to one standard form, such as lower case or a path without quotes,
+before comparing or grouping them; that is one step inside it, and
+Session 04 will use it in detection logic. A <strong>schema</strong> is
+the published set of names, types and allowed values that sources are
+mapped to. A <strong>field mapping</strong> is the record of which
+source field feeds which schema field, and how values are converted.</p>
+<h2 id="2-three-schemas">2. Three schemas</h2>
+<p>All three publish their documentation openly and are versioned.
+Version numbers below are at the time of writing (Dec 2026); check for
+the current release before you rely on a field.</p>
+<h3 id="splunk-common-information-model-cim-890">Splunk Common
+Information Model (CIM), 8.9.0</h3>
+<p>The CIM is Splunk's shared set of <strong>data models</strong> and
+field names, released as a Splunk-supported add-on (8.9.0, 8 December
+2026; a splunk.com account is needed to download it). A <strong>data
+model</strong> is a named, structured set of datasets and fields defined
+over events, such as the CIM Authentication model, so that searches can
+use consistent field names whatever product logged the event; Lesson
+S04-L02 will show how to search one. The CIM is organised by kind of
+activity: Authentication, Endpoint, and others. Events join a data
+model's dataset through tags, for example <code>authentication</code>
+for the Authentication dataset. Field names are flat and short:
+<code>user</code>, <code>src</code>, <code>dest</code>,
+<code>action</code>, <code>app</code> in Authentication;
+<code>process</code>, <code>process_name</code>,
+<code>parent_process</code>, <code>parent_process_name</code>,
+<code>process_id</code> in the Endpoint Processes dataset;
+<code>service_name</code>, <code>service_path</code>,
+<code>start_mode</code> in Endpoint Services.</p>
+<p>What the CIM gives you: searches and accelerated data models that
+work across every product mapped to it in your Splunk. What it asks of
+you: the mapping, usually supplied by a source's add-on and checked by
+you, because a data model only holds what the mapping fills.</p>
+<h3 id="elastic-common-schema-ecs-960">Elastic Common Schema (ECS),
+9.6.0</h3>
+<p>ECS is Elastic's open schema, documented as "ECS version 9.6.0" at
+the time of writing and published under the Apache-2.0 licence. It
+groups fields into <strong>field sets</strong> such as Event, Host,
+Process, Source and User. Every event must have <code>@timestamp</code>,
+"Date/time when the event originated". Examples of its fields:</p>
+<ul>
+<li><code>process.command_line</code>: "Full command line that started
+the process, including the absolute path to the executable, and all
+arguments."</li>
+<li><code>process.executable</code>: "Absolute path to the process
+executable."; <code>process.name</code>: "Process name."</li>
+<li>The parent process uses the same process fields again under
+<code>process.parent</code>, described as "Information about the parent
+process".</li>
+<li><code>user.name</code>: "Short name or login of the user.";
+<code>source.ip</code>: "IP address of the source (IPv4 or IPv6)."</li>
+<li><code>event.category</code>, with allowed values that include
+<code>authentication</code>, <code>process</code>, <code>network</code>
+and <code>file</code>; <code>event.outcome</code>, with
+<code>failure</code>, <code>success</code> or <code>unknown</code>.</li>
+</ul>
+<p>ECS also separates times that matter for data quality:
+<code>@timestamp</code> is when the event happened,
+<code>event.created</code> "when the event was first read by an agent,
+or by your pipeline", and <code>event.ingested</code> "when an event
+arrived in the central data store". Lesson S03-L04 uses that
+distinction.</p>
+<h3 id="open-cybersecurity-schema-framework-ocsf-1100">Open
+Cybersecurity Schema Framework (OCSF), 1.10.0</h3>
+<p>OCSF is an open schema project (Apache-2.0), at version 1.10.0 at the
+time of writing, with 1.11.0 in development. It organises events into
+<strong>categories</strong> and <strong>classes</strong>, each with a
+number:</p>
+<ul>
+<li>Category 1, System Activity, includes the <strong>Process
+Activity</strong> class (class UID 1007). Its <code>activity_id</code>
+says what happened to the process: 1 Launch, 2 Terminate, 3 Open, 4
+Inject, 5 Set User ID. Required attributes include <code>process</code>,
+<code>actor</code>, <code>device</code> and <code>time</code> (a UTC
+epoch value in milliseconds).</li>
+<li>Category 3, Identity &amp; Access Management, includes the
+<strong>Authentication</strong> class (class UID 3002), with
+<code>activity_id</code> 1 Logon, 2 Logoff, 3 Authentication Ticket, 4
+Service Ticket Request and others; <code>user</code>,
+<code>src_endpoint</code>, <code>dst_endpoint</code>; and
+<code>status_id</code> 0 Unknown, 1 Success, 2 Failure, 99 Other.</li>
+</ul>
+<p>The Process object has <code>cmd_line</code> ("The full command line
+used to launch an application, service, process, or job"),
+<code>name</code>, <code>path</code>, <code>pid</code>,
+<code>parent_process</code> and <code>user</code>.</p>
+<p>OCSF's design choice is that an event says what kind of activity it
+is with numbers (class, activity, status) as well as names.</p>
+<h3 id="comparing-them">Comparing them</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>Splunk CIM</th>
+<th>Elastic ECS</th>
+<th>OCSF</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Version at the time of writing</td>
+<td>8.9.0</td>
+<td>9.6.0</td>
+<td>1.10.0</td>
+</tr>
+<tr class="even">
+<td>Shape</td>
+<td>Data models and datasets with flat field names</td>
+<td>Field sets with dotted field names</td>
+<td>Categories, classes and nested objects with attributes</td>
+</tr>
+<tr class="odd">
+<td>How an event's kind is shown</td>
+<td>Tags place it in a dataset</td>
+<td><code>event.category</code> and related fields</td>
+<td><code>category_uid</code>, <code>class_uid</code>,
+<code>activity_id</code></td>
+</tr>
+<tr class="even">
+<td>Outcome of a logon</td>
+<td><code>action</code>: success, failure, pending, error</td>
+<td><code>event.outcome</code>: success, failure, unknown</td>
+<td><code>status_id</code>: 1 Success, 2 Failure (0 Unknown, 99
+Other)</td>
+</tr>
+</tbody>
+</table></div>
+<p>None of them is "the standard". The one that matters to you is the
+one your SIEM and your detection content use, and the job is the same
+with each: map the sources, then check the mapping.</p>
+<h2 id="3-why-field-consistency-decides-portability">3. Why field
+consistency decides portability</h2>
+<p>A rule is <strong>portable</strong> when it gives the same result on
+every source and tool it is meant to run on. Portability needs three
+things, and normalisation provides only the first by itself.</p>
+<p><strong>Same name.</strong> The fields the rule reads must exist
+under the names it uses. Here is the same detection written twice, first
+against raw Sysmon fields in a course index, then against CIM fields.
+The first selects PowerShell process starts whose command line contains
+the full encoded-command parameter, using Sysmon's own names; the second
+does the same through the CIM names. Neither has been run in Splunk.</p>
+<pre class="spl"><code>index=gmb_sysmon EventID=1 Image=&quot;*\\powershell.exe&quot; CommandLine=&quot;*-EncodedCommand*&quot;</code></pre>
+<pre class="spl"><code>index=gmb_endpoint process_name=powershell.exe process=&quot;*-EncodedCommand*&quot;</code></pre>
+<p>The first works only on data that keeps Sysmon's field names (and
+only if <code>EventID</code> is the name your add-on gives the Sysmon
+event number, which you should check in your own data). The second works
+on any source whose mapping fills <code>process_name</code> and
+<code>process</code>, from Sysmon, Windows 4688 or an EDR feed, provided
+each mapping fills them. Run the first against an index of 4688 events
+and it returns nothing: not an error, just nothing. That is the most
+dangerous failure in detection engineering, because it looks exactly
+like "no attack today".</p>
+<p><strong>Same meaning.</strong> A field with the right name can hold a
+different thing. Does <code>user</code> hold <code>DOMAIN\name</code>,
+<code>name</code> or <code>name@domain</code>? Does <code>src</code>
+hold the address of the client or of a load balancer in front of it?
+Does a source's "process" field hold the full command line or only the
+file name? Two products mapped to the same name with different meanings
+give the same rule different results. Check a sample of values from each
+source, not just the field list.</p>
+<p><strong>Same values.</strong> Outcomes, categories and actions must
+use the schema's vocabulary. If one source's mapping writes
+<code>action=Success</code> and another <code>action=success</code>, a
+case-sensitive comparison, one that treats <code>Success</code> and
+<code>success</code> as different values, splits them (Session 04 will
+show where SPL compares this way). If one product's failed logon is
+mapped to <code>failure</code> and another's to <code>error</code>, a
+rule for failures misses half of them.</p>
+<p>Sigma (Session 05) meets the same problem from the other side. The
+Sigma specification tells authors to use field names "as they appear in
+the log source", and conversion tools let you choose a
+<strong>processing pipeline</strong> at conversion time (sigma-cli, for
+example, takes one with its <code>-p</code> option) to adapt a rule to
+the target environment. What a given pipeline changes is described in
+its own documentation, and it was not checked for this course; for the
+purposes of this course, a Sigma rule written with Sysmon field names
+would need to be mapped before it can search CIM-named data.</p>
+<h2 id="4-checking-a-mapping-before-you-trust-it">4. Checking a mapping
+before you trust it</h2>
+<p>Normalisation moves the field problem; it does not remove it. A
+detection engineer checks the mapping for every field a detection
+depends on, for every source it should read. A <strong>field mapping
+check</strong> has four questions per field per source:</p>
+<ol type="1">
+<li><strong>Mapped?</strong> Does this source's mapping fill the schema
+field at all?</li>
+<li><strong>Filled?</strong> In a sample of recent events, what share
+has a value? (Lesson S03-L04 calls this the fill rate.)</li>
+<li><strong>Same meaning?</strong> Do the values look like the same
+thing as in the other sources (format, scope, which side of a
+connection)?</li>
+<li><strong>Same vocabulary?</strong> Do enumerated values (outcome,
+action, category) use the schema's allowed values, in the same
+case?</li>
+</ol>
+<p>Write the result as a small table beside the detection:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field the detection needs</th>
+<th>Source A: Sysmon</th>
+<th>Source B: Windows 4688</th>
+<th>Source C: EDR feed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>process_name</code></td>
+<td>mapped, filled 100%</td>
+<td>mapped, filled 100%</td>
+<td>mapped, filled 100%</td>
+</tr>
+<tr class="even">
+<td><code>process</code> (command line)</td>
+<td>mapped, filled 100%</td>
+<td>mapped, filled 99%</td>
+<td>not mapped</td>
+</tr>
+<tr class="odd">
+<td><code>parent_process_name</code></td>
+<td>mapped, filled 100%</td>
+<td>not mapped</td>
+<td>mapped, filled 97%</td>
+</tr>
+<tr class="even">
+<td><code>user</code></td>
+<td><code>DOMAIN\name</code></td>
+<td><code>name</code> only</td>
+<td><code>name@domain</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>(This table is an illustration, not any organisation's real data.)
+Read it as a detection engineer: the rule works on source A; on source B
+any condition on the parent process can never be true, because the
+mapping does not fill the field even though the raw event has it; on
+source C an encoded-command rule cannot run at all; and any grouping by
+<code>user</code> will treat one person as three accounts until the
+formats are aligned.</p>
+<p>You can run the check without any SIEM feature. Export a few hundred
+recent events from each source into a spreadsheet, one sheet per source,
+and add one column per field the detection needs. Count the blanks to
+get the fill rate. Sort each field's values and read the first and last
+twenty: odd formats, wrong-side addresses and unexpected vocabularies
+show up quickly by eye. Do it again after any parser or add-on change,
+and keep the sheets: the next person who asks "did this field ever
+work?" will want them.</p>
+<p>Record, too, which schema version each mapping was written for. A
+mapping written for an older schema version can still run against a
+newer one and quietly leave new or renamed fields empty.</p>
+<p>That last row is the reason many teams add one more step: a small
+normalising expression in the detection itself, such as lowering and
+stripping a domain prefix, written once in a shared macro or lookup so
+every detection treats accounts the same way.</p>
+<h2 id="5-normalisations-costs-and-limits">5. Normalisation's costs and
+limits</h2>
+<p>Normalisation is worth doing, but it is not free and not
+complete.</p>
+<ul>
+<li><strong>It loses detail.</strong> A schema keeps the fields it
+defines. A source-specific field that matters for one detection (for
+example Sysmon's process GUID) may have no schema field, and the
+detection must read the raw source.</li>
+<li><strong>It hides what it cannot map.</strong> A field that maps to
+nothing simply is not there in the normalised view. Without a mapping
+check, nobody notices.</li>
+<li><strong>It changes.</strong> Schemas release new versions and
+add-ons change their mappings; a parser update can move a value from one
+field to another. Treat mapping changes like code changes: reviewed,
+dated and followed by a check that the detections that depend on them
+still match.</li>
+<li><strong>It is not the same as quality.</strong> A perfectly mapped
+field that arrives an hour late or from half the hosts is still a gap.
+That is the next lesson.</li>
+</ul>
+<p>The practical position for most SOCs: write detections against the
+schema where the mapping is checked and complete for every source in
+scope; write them against raw source fields where the schema loses
+something the detection needs; and in both cases, record which fields
+the detection depends on, so the next mapping change can be checked
+against that list.</p>
+<h2 id="6-worked-example-porting-one-detection-across-schemas">6. Worked
+example: porting one detection across schemas</h2>
+<p>Suppose a detection, written for a Splunk environment, counts failed
+logons per account and source address and alerts at 20 in 10 minutes. It
+is written against the CIM Authentication data model:</p>
+<pre class="spl"><code>| tstats count from datamodel=Authentication.Authentication by Authentication.action, Authentication.user, Authentication.src
+| where &#39;Authentication.action&#39;=&quot;failure&quot; AND count &gt;= 20</code></pre>
+<p>It counts events per outcome, account and source address from the
+data model, then keeps the failures that reach 20. It reads three fields
+and one value. (It has not been run in Splunk; it filters with
+<code>where</code> after <code>tstats</code> rather than inside it,
+because Splunk's <code>tstats</code> reference says its WHERE clause
+"can contain only indexed fields", a condition that Session 04 will
+return to; and for brevity the time window is left to the search's
+schedule.) A colleague wants the same detection in an Elastic
+environment that uses ECS, and a third team wants to send it to a tool
+that stores OCSF. The port is not a rewrite of the logic; it is a field
+and value mapping:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>What the detection needs</th>
+<th>CIM 8.9</th>
+<th>ECS 9.6.0</th>
+<th>OCSF 1.10.0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Which events</td>
+<td>the Authentication dataset (events tagged
+<code>authentication</code>)</td>
+<td><code>event.category</code> is <code>authentication</code></td>
+<td>class Authentication (class UID 3002), <code>activity_id</code> 1
+(Logon)</td>
+</tr>
+<tr class="even">
+<td>The outcome is a failure</td>
+<td><code>action</code> is <code>failure</code></td>
+<td><code>event.outcome</code> is <code>failure</code></td>
+<td><code>status_id</code> is 2 (Failure)</td>
+</tr>
+<tr class="odd">
+<td>The account</td>
+<td><code>user</code></td>
+<td><code>user.name</code></td>
+<td>the <code>user</code> object</td>
+</tr>
+<tr class="even">
+<td>The source address</td>
+<td><code>src</code></td>
+<td><code>source.ip</code></td>
+<td>the <code>src_endpoint</code> object</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three questions remain after the mapping, and they are the real
+portability work:</p>
+<ul>
+<li><strong>Does every source fill every row?</strong> If one product's
+logon failures reach ECS without <code>source.ip</code>, its failures
+are grouped under an empty address, or dropped, and the threshold
+behaves differently there.</li>
+<li><strong>Do the values mean the same?</strong> CIM has four outcome
+values (<code>success</code>, <code>failure</code>,
+<code>pending</code>, <code>error</code>), ECS three
+(<code>success</code>, <code>failure</code>, <code>unknown</code>), OCSF
+four codes. A product that reports an account lockout as
+<code>error</code> in one mapping and <code>failure</code> in another
+changes the count.</li>
+<li><strong>Is the account in the same form?</strong> If CIM's
+<code>user</code> holds <code>DOMAIN\name</code> and ECS's
+<code>user.name</code> holds <code>name</code>, the two versions of the
+detection group differently, and a shared allow-list matches in one and
+not the other.</li>
+</ul>
+<p>Only after those three are answered for every source can the
+detection be called portable. Write the answers down beside the rule;
+Session 05 makes that record part of the detection's documentation.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A rule written against ECS field names is copied into a SIEM whose
+data keeps Windows' original EventData names. It runs every 10 minutes
+and never fires. Is that evidence that the behaviour is not
+happening?</li>
+</ol>
+<p>Answer: No. Fields such as <code>process.command_line</code> do not
+exist in that data, so the conditions can never match; the rule fails
+silently. The fields must be mapped, or the rule rewritten against the
+names the data uses, and then tested with an event that should
+match.</p>
+<ol start="2" type="1">
+<li>Two sources are both mapped to CIM Authentication. One fills
+<code>user</code> as <code>GMB\r.saleh</code>, the other as
+<code>r.saleh@gmb.example.com</code>. What goes wrong in a detection
+that counts failed logons per user across both, and what is the
+fix?</li>
+</ol>
+<p>Answer: The same person is counted as two users, so each count is
+lower than the truth and a threshold may never be reached. Normalise the
+account to one form (for example lower case, domain prefix and suffix
+removed) in a shared expression before counting, and record it in the
+field mapping check.</p>
+<ol start="3" type="1">
+<li>In OCSF 1.10.0, which class and which <code>status_id</code> value
+describe a failed logon?</li>
+</ol>
+<p>Answer: The Authentication class (class UID 3002), with
+<code>activity_id</code> 1 (Logon) and <code>status_id</code> 2
+(Failure).</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Data model</strong> — A named, structured set of datasets
+and fields defined over events, such as the CIM Authentication model, so
+that searches can use consistent field names whatever product logged the
+event.</li>
+<li><strong>Data normalisation</strong> — Mapping each source's fields
+and values onto one shared set of names and values, so that a search or
+rule written once works for every source mapped to that set.</li>
+<li><strong>Elastic Common Schema (ECS)</strong> — Elastic's open schema
+of field sets with dotted field names, such as
+<code>process.command_line</code>; version 9.6.0 at the time of
+writing.</li>
+<li><strong>Field mapping</strong> — The record of which source field
+fills which schema field, and how its values are converted.</li>
+<li><strong>Field mapping check</strong> — A check, for each field a
+detection needs and each source it reads, that the field is mapped,
+filled, has the same meaning and uses the same vocabulary.</li>
+<li><strong>Normalise</strong> — To convert values to one standard form,
+such as lower case or a path without quotes, before comparing or
+grouping them.</li>
+<li><strong>Open Cybersecurity Schema Framework (OCSF)</strong> — An
+open, vendor-neutral schema that organises events into numbered
+categories and classes built from objects; version 1.10.0 at the time of
+writing.</li>
+<li><strong>Portable rule</strong> — A detection rule that gives the
+same result on every source and tool it is meant to run on.</li>
+<li><strong>Processing pipeline</strong> — In Sigma conversion tools, a
+named set of transformations chosen at conversion time to adapt a rule
+to a target environment.</li>
+<li><strong>Schema</strong> — A published set of field names, types and
+allowed values that sources are mapped to.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>The same fact has different names, shapes and values in different
+sources and schemas; normalisation maps them onto one set so a rule can
+be written once.</li>
+<li>Splunk CIM 8.9.0 uses data models with flat names, Elastic ECS 9.6.0
+uses field sets with dotted names, and OCSF 1.10.0 uses numbered classes
+built from objects.</li>
+<li>A rule is portable only when every source gives it the same field
+name, the same meaning and the same values; a missing field fails
+silently.</li>
+<li>Normalisation loses detail, hides what it cannot map and changes
+over time.</li>
+<li><strong>Practical takeaway:</strong> for every detection, keep a
+field mapping check: mapped, filled, same meaning, same vocabulary, per
+source.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Endpoint data model</em> and <em>Authentication data model</em>
+(CIM 8.9), Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/endpoint">https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/endpoint</a>
+and <a
+href="https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/authentication">https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/authentication</a></li>
+<li><em>ECS Field Reference</em> (ECS 9.6.0), Elastic: <a
+href="https://www.elastic.co/docs/reference/ecs/ecs-field-reference">https://www.elastic.co/docs/reference/ecs/ecs-field-reference</a></li>
+<li><em>Process Fields</em>, Elastic Common Schema: <a
+href="https://www.elastic.co/docs/reference/ecs/ecs-process">https://www.elastic.co/docs/reference/ecs/ecs-process</a></li>
+<li><em>Event Fields</em>, Elastic Common Schema: <a
+href="https://www.elastic.co/docs/reference/ecs/ecs-event">https://www.elastic.co/docs/reference/ecs/ecs-event</a></li>
+<li><em>Process Activity</em> class (1.10.0), OCSF: <a
+href="https://schema.ocsf.io/1.10.0/classes/process_activity">https://schema.ocsf.io/1.10.0/classes/process_activity</a></li>
+<li><em>Authentication</em> class (1.10.0), OCSF: <a
+href="https://schema.ocsf.io/1.10.0/classes/authentication">https://schema.ocsf.io/1.10.0/classes/authentication</a></li>
+<li><em>Process</em> object (1.10.0), OCSF: <a
+href="https://schema.ocsf.io/1.10.0/objects/process">https://schema.ocsf.io/1.10.0/objects/process</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S03-L02.html">← S03-L02 — Mapping data sources to techniques</a><a href="S03-L04.html">S03-L04 — Checking data quality →</a></nav></main></body></html>

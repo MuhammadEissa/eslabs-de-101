@@ -1,0 +1,565 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S02-L04 — Prioritising the detection backlog | DE 101</title><meta name="description" content="Session 02: Threat-Informed Requirements"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/02-threat-informed-requirements/S02-L04-prioritising-the-detection-backlog.md">View on GitHub</a></div></div><main><p class="ses">Session 02: Threat-Informed Requirements</p><h1>S02-L04 — Prioritising the detection backlog</h1><h2 id="overview">Overview</h2>
+<p>Two threat reports can yield thirty candidate requirements, and a
+detection team may build four or five well in a quarter. Something has
+to decide which come first, and if nothing is written down, the decision
+is made by whoever shouts loudest or by whichever item looks easiest.
+This lesson gives the course's method for prioritising a detection
+backlog by four factors (threat relevance, impact, data availability and
+effort), shows how to score with reasons that someone else can check,
+and practises re-prioritising when the facts change.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S02-O4</strong> Prioritise a backlog by threat
+relevance, impact, data availability and effort</li>
+</ul>
+<h2 id="1-why-the-backlog-needs-an-explicit-order">1. Why the backlog
+needs an explicit order</h2>
+<p>Session 01 defined the <strong>detection backlog</strong> as the
+prioritised list of detections a team intends to build, fix or review.
+The important word is <em>prioritised</em>. Kyle Bailey's Detection
+Engineering Maturity Matrix describes the lowest level of a detection
+function as one with "No backlog or prioritization of known gaps". Many
+SOCs have a backlog; fewer have a priority order that anyone could
+explain.</p>
+<p>An unprioritised backlog fails in predictable ways:</p>
+<ul>
+<li><strong>The easiest items get built.</strong> They are quick, they
+make the numbers look good, and they are often the least important.</li>
+<li><strong>The newest items get built.</strong> Whatever the latest
+report or the latest incident raised jumps the queue, whether or not it
+matters more than what was already waiting.</li>
+<li><strong>Items with missing data are forgotten.</strong> A
+requirement that cannot be built until a logging change is made drops to
+the bottom and stays there, even if it is the most important thing on
+the list.</li>
+<li><strong>Nobody can say no.</strong> Without a stated order, every
+new request is equally urgent, and the team cannot explain why it is not
+doing something.</li>
+</ul>
+<p>A written priority, with reasons, fixes all four. It also gives the
+SOC lead something to defend upwards: "we are building these five this
+quarter, for these reasons, and these are the risks we are carrying
+meanwhile".</p>
+<h2 id="2-the-four-factors">2. The four factors</h2>
+<p>The course scores each requirement on four factors, each from 1 to 3.
+The factors come from this session's objective; the scale, the anchors
+below and the formula in section 3 are <strong>the course's own
+scheme</strong>, not a published standard. Teams use many other schemes.
+What matters is that the factors are stated, each value has a reason,
+and the result can be challenged.</p>
+<h3 id="threat-relevance">Threat relevance</h3>
+<p><strong>Threat relevance</strong> is how likely it is that the
+behaviour will be used against this organisation, judged from current
+threat reporting and from whether the organisation runs the systems the
+behaviour targets, in the way that was attacked.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Score</th>
+<th>Anchor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>3</td>
+<td>Reported recently against organisations like ours (our sector or
+region), and we run the targeted system in the way it was attacked, with
+nothing that clearly reduces our exposure</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Reported, and we run the system, but something reduces our exposure
+(a control the report says was missing is in place here, or the system
+is not exposed in the way the attack needed), or the evidence is weak
+(one victim, old, or second-hand)</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>We do not run the targeted system, or the behaviour is not in
+current reporting about organisations like ours</td>
+</tr>
+</tbody>
+</table></div>
+<p>The second half of the anchor is what most teams leave out. A
+behaviour reported against every bank in the region is not relevant to a
+bank that does not run the targeted product. A behaviour that succeeded
+because an account had no MFA is less relevant where MFA is in place,
+and more relevant where the same kind of account still has none.</p>
+<h3 id="impact">Impact</h3>
+<p><strong>Impact</strong> is how much harm the organisation would
+suffer if the behaviour succeeded unnoticed, judged from the criticality
+of the systems in scope and from how directly the behaviour leads to the
+attacker's goal.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Score</th>
+<th>Anchor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>3</td>
+<td>On an asset group rated Critical, the behaviour directly enables the
+attacker's main goal (fraud, data theft, destruction, or the loss of
+recovery or of the ability to see), or gives an outsider authenticated
+access to the internal network or staff accounts</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>On an asset group rated High, or an enabling step (credential theft,
+persistence, movement) towards a Critical one</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>On Medium or lower assets only, or an early or reconnaissance step
+whose harm is indirect</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use the organisation's own criticality ratings, from the asset
+inventory, rather than your feeling about which systems matter. If the
+ratings are wrong, raise it, but do not quietly score around them.</p>
+<h3 id="data-availability">Data availability</h3>
+<p><strong>Data availability</strong> is whether the data the
+requirement needs is collected today, from the whole scope, with the
+facts the logic depends on.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Score</th>
+<th>Anchor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>3</td>
+<td>Collected today from the whole scope, with the facts the logic
+needs</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Collected from part of the scope, or collected but missing a fact or
+enrichment the logic needs, or its health is in doubt after a recent
+change</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>Not collected: a logging change is needed first</td>
+</tr>
+</tbody>
+</table></div>
+<p>This factor is judged from the asset inventory and the requirement's
+data line, not from the full data check, which Session 03 teaches.
+Expect to revise it after that check.</p>
+<h3 id="effort">Effort</h3>
+<p><strong>Effort</strong> is how much work the detection will take to
+build, test and tune to an acceptable level of noise. It is scored so
+that <em>less</em> effort gives a <em>higher</em> number.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Score</th>
+<th>Anchor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>3</td>
+<td>A single-event condition with a short, stable allow-list</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>A threshold, a sequence or a baseline, or a few lookups that already
+exist</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>Needs new enrichment or reference data that does not exist yet, or
+heavy tuning against routine legitimate use</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-the-score">3. The score</h2>
+<p>The priority score combines the four factors:</p>
+<blockquote>
+<p><strong>Priority score = 2 × threat relevance + 2 × impact + data
+availability + effort</strong></p>
+</blockquote>
+<p>Scores run from 6 to 18. Relevance and impact count double because
+they decide whether a requirement matters at all; data availability and
+effort decide how soon it can be done. The course groups scores into
+three bands:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Band</th>
+<th>Score</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>P1</td>
+<td>15 to 18</td>
+<td>Build this quarter, or raise the logging change now so that it can
+be built</td>
+</tr>
+<tr class="even">
+<td>P2</td>
+<td>11 to 14</td>
+<td>Build next, once the P1 items are done or blocked</td>
+</tr>
+<tr class="odd">
+<td>P3</td>
+<td>6 to 10</td>
+<td>Keep in the backlog; review when the threat picture or the data
+changes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Four rules go with the formula.</p>
+<p><strong>Check existing coverage before you score.</strong> If a
+current detection already meets the requirement, across the whole scope,
+with a test and a monitored data source, the requirement is not new
+work: record it as covered and move on. If a detection exists but covers
+only part of the behaviour or part of the scope, write the requirement
+for the gap, and score the gap. Lesson S02-L05 shows how to judge
+whether existing coverage is real.</p>
+<p><strong>A low data score is not a reason to forget a
+requirement.</strong> A requirement can be P1 with a data availability
+of 1. That means "raise the logging change now", not "build it later".
+The data factor lowers the score enough to let buildable work go first,
+but not enough to bury something that matters.</p>
+<p><strong>Break ties deliberately.</strong> When two requirements have
+the same score, put first the one with the higher sum of relevance and
+impact; if that is also equal, put first the one with the higher data
+availability, because it can be built sooner. Write the tie-break
+down.</p>
+<p><strong>Give a reason for every value.</strong> "Relevance 3" is not
+a reason. "Relevance 3: report A, paragraph 5, three banks in the region
+last quarter; we run the same mail service" is. The reason is what lets
+the SOC lead, a reviewer or your successor check the score, and what
+tells you when to change it.</p>
+<h2 id="4-scoring-a-backlog-worked-example">4. Scoring a backlog: worked
+example</h2>
+<p>Al Noor Health's detection engineer has four requirements from the
+October 2026 sector note (Lessons S02-L02 and S02-L03). The hospital
+group's asset inventory rates clinical workstations High and finance and
+procurement workstations Medium; the EDR agent reports from all
+workstations, but registry change data reaches the SIEM from only about
+half of them; file reads are not recorded; email gateway logs are
+collected, but without the attachment type.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Requirement</th>
+<th>Relevance</th>
+<th>Impact</th>
+<th>Data</th>
+<th>Effort</th>
+<th>Score</th>
+<th>Band</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ANH-REQ-010 Spreadsheet application starts PowerShell with an
+encoded command</td>
+<td>3</td>
+<td>2</td>
+<td>3</td>
+<td>2</td>
+<td>15</td>
+<td>P1</td>
+</tr>
+<tr class="even">
+<td>ANH-REQ-012 New program in a profile folder set to start at
+logon</td>
+<td>3</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td>14</td>
+<td>P2</td>
+</tr>
+<tr class="odd">
+<td>ANH-REQ-013 Browser password store read by a program that is not a
+browser</td>
+<td>3</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>13</td>
+<td>P2</td>
+</tr>
+<tr class="even">
+<td>ANH-REQ-011 External email with a spreadsheet attachment to finance
+or procurement</td>
+<td>3</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>11</td>
+<td>P2</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reasons, as the engineer recorded them:</p>
+<ul>
+<li><strong>ANH-REQ-010.</strong> Relevance 3: two hospital groups in
+the region, October 2026, the same office software and the same kind of
+workstation as ours. Impact 2: the step that gets code running on
+workstations, rated High (clinical) and Medium (finance); it enables
+everything after it. Data 3: process creation with parent and command
+line from all workstations. Effort 2: some administration scripts start
+PowerShell with encoded commands, so it needs a baseline and an
+allow-list. Score 15.</li>
+<li><strong>ANH-REQ-012.</strong> Relevance 3 and impact 2, as above;
+persistence is an enabling step. Data 2: registry changes reach the SIEM
+from about half the workstations. Effort 2: a two-event sequence;
+software installers create Run key entries, so it needs an allow-list.
+Score 14.</li>
+<li><strong>ANH-REQ-013.</strong> Relevance 3 and impact 2. Data 1: file
+reads are not recorded, so a logging change is needed first. Effort 2.
+Score 13. Raise the logging question now, because the score is close to
+the P1 line and the logging change will take time.</li>
+<li><strong>ANH-REQ-011.</strong> Relevance 3. Impact 1: email delivery
+is the earliest step, and most such emails are genuine invoices. Data 2:
+gateway logs are collected but without the attachment type. Effort 1:
+finance receives hundreds of genuine spreadsheet invoices a week, so
+tuning would be heavy. Score 11.</li>
+</ul>
+<p>Two things in this table are worth noticing. First, every item has
+the same relevance, because they all come from the same report about the
+same kind of organisation; within one report, the other three factors do
+most of the ordering. Second, the item at the bottom is the one most
+people would build first, because "phishing" is what the report's
+headline was about. The score puts it last for stated reasons: it fires
+on normal business, and later steps in the same intrusion can be seen
+more cleanly.</p>
+<p>Within P2, ANH-REQ-012 and ANH-REQ-013 are close. A reviewer who
+thinks registry data from half the workstations is too little to be
+useful might score ANH-REQ-012's data as 1 and bring the two level. That
+is a legitimate disagreement, and the written reasons make it a short
+conversation rather than a long one.</p>
+<h2 id="5-using-the-score-well">5. Using the score well</h2>
+<p>A scoring scheme is a tool for a conversation, not a replacement for
+one. Five habits keep it honest.</p>
+<p><strong>Score the requirement, not the technique.</strong> Two
+requirements under the same ATT&amp;CK technique can have very different
+scores: one on Critical systems with good data, one on Medium systems
+with none. Popularity of a technique in public reporting is not, on its
+own, relevance to you.</p>
+<p><strong>Do not let effort lead.</strong> Effort carries the least
+weight in the formula for a reason. A backlog ordered by effort produces
+many quick detections and leaves the hard, important ones untouched. A
+cheap item can still be done early when it is nearly tied with others;
+that is what the tie-break and the bands are for.</p>
+<p><strong>Separate the score from the build order.</strong> The score
+says what matters most. The build order also depends on who is
+available, what is blocked by a logging change and what can share work.
+It is fine to build a P2 item while a P1 item waits for its data, as
+long as the P1 item's logging change has been raised.</p>
+<p><strong>Re-score when the evidence changes.</strong> A new report, a
+new data source onboarded, a control added or removed, a detection that
+turns out not to work: each changes one factor. Record the change and
+the date. A backlog scored once and never again is a list of last
+quarter's opinions.</p>
+<p><strong>Watch for gaming.</strong> If everyone learns that impact 3
+gets their request built, everything becomes impact 3. The anchors are
+there to stop that: impact is tied to the asset inventory's ratings,
+relevance to the report and the systems you run, data to what is
+collected. A reason that does not cite evidence should be
+challenged.</p>
+<h3 id="when-the-factors-disagree">When the factors disagree</h3>
+<p>Most real disagreements are about one factor, and the reasons make
+them visible. Typical ones:</p>
+<ul>
+<li><em>"Relevance should be lower: our system is not the product the
+report names."</em> Check the report. If it names a product you do not
+run, the anchor gives 1. If it does not name the product, 2 or 3 is
+defensible, depending on whether your system is exposed in the same
+way.</li>
+<li><em>"Data should be 3: the logs are in the SIEM."</em> Check that
+they come from the whole scope and carry the facts the logic needs. A
+source that arrives from a third of the scope scores 2.</li>
+<li><em>"Effort should be 3: it is only one event."</em> Check how often
+the event happens legitimately. One event that legitimate administration
+produces a thousand times a day is effort 1, whatever the logic looks
+like.</li>
+</ul>
+<h2 id="case">Case</h2>
+<p>Gulf Meridian Bank's SOC lead, Karim Nassar, reviewed part of the
+detection backlog in October 2026. Five items from that review are
+below, with the factor values agreed at the time. The bank's asset
+inventory rates the card management system Critical, the cloud tenant
+administration accounts Critical, branch workstations Medium and data
+centre servers High.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Behaviour (short)</th>
+<th>Relevance</th>
+<th>Impact</th>
+<th>Data</th>
+<th>Effort</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GMB-REQ-031</td>
+<td>New local administrator account created on a branch workstation</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>3</td>
+<td>11</td>
+</tr>
+<tr class="even">
+<td>GMB-REQ-034</td>
+<td>Removable drive on a teller workstation receives many files in a
+short time</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>9</td>
+</tr>
+<tr class="odd">
+<td>GMB-REQ-036</td>
+<td>One card operations account changes the limits on many cards within
+an hour</td>
+<td>2</td>
+<td>3</td>
+<td>3</td>
+<td>2</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>GMB-REQ-039</td>
+<td>Data centre servers send DNS queries with very long, random-looking
+names</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>1</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td>GMB-REQ-040</td>
+<td>An administrator role is granted to an account in the bank's cloud
+tenant</td>
+<td>2</td>
+<td>3</td>
+<td>1</td>
+<td>3</td>
+<td>14</td>
+</tr>
+</tbody>
+</table></div>
+<p>This week three things changed:</p>
+<ul>
+<li>The regional threat-sharing group issued a flash report: two banks
+in the region lost card funds after card limits were raised overnight
+from a compromised card operations account, followed by cash withdrawals
+abroad within hours.</li>
+<li>The cloud tenant's administrative audit log was onboarded to the
+SIEM yesterday, from every subscription the bank owns.</li>
+<li>Branch IT confirmed that a policy now blocks all removable storage
+on teller workstations, with exceptions approved for two named
+workstations per branch.</li>
+</ul>
+<p>Karim can fund two new builds this quarter.</p>
+<ol type="1">
+<li>Re-score the items affected by the three changes. For each, say
+which factor changed, its new value, and the evidence you are relying
+on.</li>
+<li>Which two items would you recommend Karim funds, and what would you
+tell him about the risk carried by the items he does not fund?</li>
+<li>An analyst proposes deleting GMB-REQ-039 from the backlog because it
+has the lowest score. What would you check, and what would you recommend
+instead?</li>
+</ol>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A requirement scores relevance 3, impact 3, data availability 1 and
+effort 2. What is its score and band, and what should the team do this
+week?</li>
+</ol>
+<p>Answer: 2 × 3 + 2 × 3 + 1 + 2 = 15, band P1. The data is not
+collected, so the team cannot build it yet: it should raise the logging
+change now, so that the requirement can be built as soon as the data
+arrives, and build buildable work meanwhile.</p>
+<ol start="2" type="1">
+<li>Two requirements both score 15. One has relevance 3 and impact 3
+with data 1 and effort 2; the other has relevance 3 and impact 2 with
+data 3 and effort 2. Which goes first under the course's tie-break, and
+why?</li>
+</ol>
+<p>Answer: The first, because the tie-break puts the higher sum of
+relevance and impact first (6 against 5). Data availability is used only
+if that sum is also equal. In practice the second may be built while the
+first waits for its logging change, but the first is the higher
+priority.</p>
+<ol start="3" type="1">
+<li>Why is effort given the lowest weight in the formula?</li>
+</ol>
+<p>Answer: Because ordering a backlog by effort fills it with quick,
+cheap detections and leaves the important, harder ones unbuilt. Effort
+decides how soon something can be done, not whether it matters; the
+bands and the tie-break let a cheap item go early when it is close to
+the others.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Data availability</strong> — A prioritisation factor:
+whether the data a requirement needs is collected today from the whole
+scope, with the facts the logic depends on (course scale 1 to 3).</li>
+<li><strong>Effort</strong> — A prioritisation factor: how much work a
+detection will take to build, test and tune; scored so that less effort
+gives a higher number (course scale 1 to 3).</li>
+<li><strong>Impact</strong> — A prioritisation factor: how much harm the
+organisation would suffer if the behaviour succeeded unnoticed, judged
+from asset criticality and how directly the behaviour leads to the
+attacker's goal (course scale 1 to 3).</li>
+<li><strong>Priority band</strong> — The course's grouping of priority
+scores: P1 (15 to 18), P2 (11 to 14) and P3 (6 to 10).</li>
+<li><strong>Priority score</strong> — The course's combined priority for
+a requirement: 2 × threat relevance + 2 × impact + data availability +
+effort, from 6 to 18.</li>
+<li><strong>Threat relevance</strong> — A prioritisation factor: how
+likely the behaviour is to be used against the organisation, judged from
+current reporting and from whether it runs the targeted systems in the
+way that was attacked (course scale 1 to 3).</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A backlog without a stated order gets built by ease, novelty or
+volume; a written priority with reasons can be explained, defended and
+changed.</li>
+<li>The course scores four factors from 1 to 3 (threat relevance,
+impact, data availability, effort) with stated anchors, and combines
+them as 2R + 2I + D + E, from 6 to 18, in bands P1, P2 and P3. The
+scheme is the course's own.</li>
+<li>Check existing coverage first and score only the gap; a low data
+score means "raise the logging change now", not "forget it"; break ties
+by relevance plus impact, then data.</li>
+<li>Every value needs a reason that cites evidence: the report
+paragraph, the inventory rating, the data collected. Re-score when the
+evidence changes.</li>
+<li><strong>Practical takeaway:</strong> prioritise with written
+reasons, so that a disagreement becomes a check of one factor's evidence
+rather than an argument about the whole list.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li>Kyle Bailey, <em>Detection Engineering Maturity Matrix</em>, 2021,
+updated 2022: <a
+href="https://detectionengineering.io">https://detectionengineering.io</a></li>
+<li><em>Get Started</em> ("How should I not use ATT&amp;CK?"), MITRE
+ATT&amp;CK: <a
+href="https://attack.mitre.org/resources/">https://attack.mitre.org/resources/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S02-L03.html">← S02-L03 — Writing a detection requirement</a><a href="S02-L05.html">S02-L05 — Coverage maps that tell the truth →</a></nav></main></body></html>

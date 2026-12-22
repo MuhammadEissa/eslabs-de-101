@@ -1,0 +1,21 @@
+Lab 06 deliverable: three detections for Gulf Meridian Bank, 12 January 2027
+
+Complete Lab 06 (see the lab lesson in this session) using gmb6-sysmon and gmb6-windows-security, then copy this template into your answer and fill in every line for each of the three detections. Write the SPL one command per line. Copy the Sigma rule from your filled-in sigma-template.txt. Give the count and every matching event_id value. Keep each justification to about 150 to 250 words. You do not need Splunk; the SPL is marked as written logic. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+Detection 1: an Office program starts a script host or watched built-in program
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each matching process start:
+- Justification (assumption behind each constant; at least two look-alike kinds excluded and the condition that excludes each; one blind spot; the observable the rule rests on, its Pyramid of Pain level, and why it is more resilient than an indicator-based alternative):
+
+Detection 2: a member added to a privileged group by an unapproved account
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each matching group-membership event:
+- Justification (assumption behind each constant; at least two look-alike kinds excluded and the condition that excludes each; one blind spot; the observable the rule rests on, its Pyramid of Pain level, and why it is more resilient than an indicator-based alternative):
+
+Detection 3: RC4 service tickets for many services in a short time
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule (with a description of what it cannot express):
+- Result: count, and the event_id of each matching 4769 event:
+- Justification (assumption behind each constant; at least two look-alike kinds excluded and the condition that excludes each; one blind spot; the observable the rule rests on, its Pyramid of Pain level, and why it is more resilient than an indicator-based alternative):

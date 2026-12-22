@@ -1,0 +1,7 @@
+{"item_id": "RS-01", "applies_to": "detection", "match_value": "GMB-DET-061", "base_score": 20, "multiplier": null, "in_use": true, "note": "Workstation logon outside extended working hours"}
+{"item_id": "RS-02", "applies_to": "detection", "match_value": "GMB-DET-062", "base_score": 30, "multiplier": null, "in_use": true, "note": "Administrative tool started by a user outside IT"}
+{"item_id": "RS-03", "applies_to": "detection", "match_value": "GMB-DET-063", "base_score": 30, "multiplier": null, "in_use": true, "note": "Root scheduled task running from outside the software folders"}
+{"item_id": "RS-04", "applies_to": "detection", "match_value": "GMB-DET-064", "base_score": 40, "multiplier": null, "in_use": true, "note": "Large upload to a destination outside the allow-list"}
+{"item_id": "RS-05", "applies_to": "threshold", "match_value": "entity score in the week", "base_score": 80, "multiplier": null, "in_use": true, "note": "Raise one risk alert for an entity whose score is this value or more"}
+{"item_id": "RS-06", "applies_to": "multiplier", "match_value": "privileged account", "base_score": null, "multiplier": 1.5, "in_use": false, "note": "Proposed, not adopted. Do not use it in the rule"}
+{"item_id": "RS-07", "applies_to": "multiplier", "match_value": "host rated high or critical", "base_score": null, "multiplier": 1.25, "in_use": false, "note": "Proposed, not adopted. Do not use it in the rule"}

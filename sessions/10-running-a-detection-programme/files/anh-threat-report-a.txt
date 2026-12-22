@@ -1,0 +1,63 @@
+THREAT REPORT A
+
+Activity set 27-H: data theft and encryption at regional hospital groups
+
+Issued: 18 January 2027
+Distribution: member hospitals of the regional health sector sharing group (members only)
+Report reference: HSG-2027-006
+
+Written for the DE 101 course. The organisations, people, activity and every value in this report are fictional. The hospital groups are not named, as is usual for the sharing group's reports.
+
+------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------
+
+A1. In November and December 2026 two hospital groups in the region lost the use of their clinical servers for six and eleven days. Files on the servers were encrypted and a payment was demanded. The sharing group assesses, with moderate confidence, that the same operators were behind both cases, because the ransom note and the order of the steps were the same. It is not known whether they are linked to the cases in the October 2026 sector note.
+
+------------------------------------------------------------
+FIRST ACCESS
+------------------------------------------------------------
+
+A2. At the first group, the operators used a flaw in an internet-facing file exchange appliance. A fix had been available for a month. The second group did not have this appliance.
+
+A3. At the second group, staff in finance and procurement received spreadsheets named like invoices and tender documents. Opening one and enabling its content started PowerShell with a long encoded command, which downloaded a program and started it. Investigators recovered three of these spreadsheets.
+
+------------------------------------------------------------
+STAYING ON THE WORKSTATION
+------------------------------------------------------------
+
+A4. On most workstations the program was then started by a scheduled task. The task had the name of software already used at the hospital, but its program was in the user's profile or in ProgramData, not in the folder where the real software is installed. On two workstations a Run key entry was used instead. On one, a program read the passwords saved in the browser.
+
+------------------------------------------------------------
+REACHING THE CLINICAL SERVERS
+------------------------------------------------------------
+
+A5. From a ward workstation, the operators used the account of a member of staff who was not at work to log on over the network to one clinical server after another. At one group they reached nine servers in under half an hour; at the other, twelve in about forty minutes. About a week later one of the groups saw the same pattern again, this time from a service account whose password had been left in a script. No logon came from outside the hospitals' own clinical networks.
+
+A6. On some servers they created a scheduled task with a built-in command, and on some they used PowerShell. The hospitals' logs showed that these programs had started, but not what they had been told to do, so the investigators had to rebuild this from the servers' disks.
+
+------------------------------------------------------------
+THE LAST STEP
+------------------------------------------------------------
+
+A7. Within an hour before the encryption, the operators ran a built-in command on every server they had reached to delete the volume shadow copies, so that files could not be brought back from them. One group had offline backups and recovered in six days. The other did not.
+
+------------------------------------------------------------
+OTHER OBSERVATIONS
+------------------------------------------------------------
+
+A8. The time from the first spreadsheet to the encryption was nine days in one case and thirteen in the other. The operators worked mostly in the evening and at night, Gulf time.
+
+------------------------------------------------------------
+INDICATORS (valid on the date of issue)
+------------------------------------------------------------
+
+A9.
+Download addresses:
+  invoices-portal.test
+  198.51.100.101
+  198.51.100.102
+Name of the program on disk (changed in every case):
+  hsupd.exe
+
+END OF REPORT

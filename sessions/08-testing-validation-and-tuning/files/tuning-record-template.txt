@@ -1,0 +1,46 @@
+DE 101 SESSION 08: TUNING RECORD
+Copy one EXCLUSION block for each exclusion. Keep the record beside the rule, in the same commit.
+
+DETECTION
+  Id and name:
+  Rule version before / after:
+  Goal (one sentence, from the ADS document):
+  Period measured (UTC):
+  Counting rule used:
+
+TRUE POSITIVES THAT MUST SURVIVE (alert ids):
+
+MEASURES                    AS RECORDED     AS REVIEWED     AFTER TUNING
+  Alerts
+  True positives
+  False positives
+  Precision (one decimal)
+  Alerts a day
+  Analyst hours
+  Recall estimate (x of y)  not applicable
+
+CLASS CORRECTIONS (how the alert is counted; the recorded disposition is not changed)
+  alert_id | recorded label | counts as reviewed (true positive / false positive) | why
+
+CHANGES TO THE LOGIC (not exclusions)
+  Change:
+  Why the old logic did not match the goal:
+  Alerts left after this change:
+  Blind spot:
+
+EXCLUSION <number>: <name of the activity>
+  1. Exact conditions (field, operator, value; all must be true):
+  2. Scope (what it covers, and what still alerts):
+  3. Reason, with evidence (alerts removed, who confirmed it, true positives matched):
+  4. Blind spot (what could now happen unseen, and what covers it):
+  5. Review date, owner, and what would bring it forward:
+  Alerts left after this change:
+
+EXCLUSION REJECTED
+  Conditions:
+  Alerts it would remove:
+  True positives it would lose:
+
+DECISION
+  Decided by / date:
+  Tests added (excluded activity; one condition changed; each true positive):

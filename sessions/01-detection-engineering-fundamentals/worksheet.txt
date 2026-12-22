@@ -1,0 +1,38 @@
+Exercise 01 deliverable: critique five Gulf Meridian Bank detections
+
+Complete Exercise 01 (see the exercise lesson in this session) using gmb-alerts.csv, then copy this template into your answer and fill in every line. Rank the five detections from 1 (the best detection) to 5 (the weakest), judged on the five properties of a good detection (accurate, resilient, explainable, actionable, affordable to run); each rank number is used once. Each reason is one sentence and names the property or properties that decided the placing. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+GMB-DET-012
+- Goal:
+- Data source:
+- Likely false positives:
+- Blind spots:
+- Rank (1-5) and one-sentence reason:
+
+GMB-DET-019
+- Goal:
+- Data source:
+- Likely false positives:
+- Blind spots:
+- Rank (1-5) and one-sentence reason:
+
+GMB-DET-024
+- Goal:
+- Data source:
+- Likely false positives:
+- Blind spots:
+- Rank (1-5) and one-sentence reason:
+
+GMB-DET-027
+- Goal:
+- Data source:
+- Likely false positives:
+- Blind spots:
+- Rank (1-5) and one-sentence reason:
+
+GMB-DET-033
+- Goal:
+- Data source:
+- Likely false positives:
+- Blind spots:
+- Rank (1-5) and one-sentence reason:

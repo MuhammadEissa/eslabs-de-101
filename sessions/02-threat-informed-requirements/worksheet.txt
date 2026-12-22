@@ -1,0 +1,86 @@
+Exercise 02 deliverable: a prioritised backlog of ten detection requirements for Gulf Meridian Bank
+
+Complete Exercise 02 (see the exercise lesson in this session) using threat-report-a.txt, threat-report-b.txt, gmb-asset-profile.csv, gmb-backlog-template.csv and gmb-coverage-map-template.csv, then copy this template into your answer and fill in every line. List your ten requirements in priority order, REQ-01 being the highest. Score each one with the course's scheme from Lesson S02-L04: threat relevance, impact, data availability and effort, each from 1 to 3; priority score = 2 x relevance + 2 x impact + data availability + effort. In the reason, give the value of each factor and what in the reports (paragraph numbers) or the asset profile (row ids) supports it. Then add a coverage map row for each requirement whose scope includes an asset group with a detection in the profile's existing_detections column, using the course's coverage levels from Lesson S02-L05, and the funding line. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+REQ-01
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-02
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-03
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-04
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-05
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-06
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-07
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-08
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-09
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+REQ-10
+- Behaviour:
+- Scope:
+- Data needed:
+- Expected response:
+- Priority score (with relevance, impact, data availability and effort) and reason:
+
+COVERAGE MAP ROWS (one for each requirement whose scope has an existing detection in the asset profile)
+REQ-xx
+- Technique and ATT&CK version:
+- Scope:
+- Existing detection:
+- Data in scope (as a count):
+- Last test:
+- Coverage level (0-3):
+- Gap and action:
+
+FUNDING LINE
+- The five requirements to fund this quarter, and the risk carried by deferring the other five (two or three sentences):

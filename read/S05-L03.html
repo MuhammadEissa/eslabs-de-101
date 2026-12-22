@@ -1,0 +1,487 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S05-L03 — Git for detections: branches, review and history | DE 101</title><meta name="description" content="Session 05: Detection as Code"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/05-detection-as-code/S05-L03-git-for-detections-branches-review-and-history.md">View on GitHub</a></div></div><main><p class="ses">Session 05: Detection as Code</p><h1>S05-L03 — Git for detections: branches, review and history</h1><h2 id="overview">Overview</h2>
+<p>When a detection changes and alerts stop, the first question is "what
+changed, when, and who agreed to it?". If the detection lives only in a
+SIEM's settings screen, the answer is usually lost. Keeping detections
+in Git answers it by design: every change is a recorded commit with an
+author, a date and a reason, made on a branch, reviewed against a
+checklist and merged only when it passes. This lesson teaches that
+workflow with Git's own commands, using Gulf Meridian Bank's detection
+repository as the running example.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S05-O3</strong> Use Git for detections: branches, pull
+requests, review checklists, history</li>
+</ul>
+<h2 id="1-version-control-in-one-page">1. Version control in one
+page</h2>
+<p><strong>Version control</strong> is the practice of recording every
+change to a set of files so that any earlier state can be seen, compared
+and restored. <strong>Git</strong> is a version control system, and its
+documentation at git-scm.com is the source for every command in this
+lesson. You do not need Git for this session's lab; the lab does the
+review on the files themselves. But a working detection engineer will
+meet Git on day one, and the ideas below are what the lab practises.</p>
+<p>Five words carry the whole workflow:</p>
+<ul>
+<li>A <strong>repository</strong> is the set of files Git manages,
+together with their complete history.</li>
+<li>A <strong>commit</strong> is one recorded change. Git's
+documentation describes <code>git commit</code> as: "Create a new commit
+containing the current contents of the index and the given log message
+describing the changes." Each commit has an author, a date, a message
+and a pointer to the commit before it, so the commits form the
+history.</li>
+<li>The <strong>index</strong>, in Git's words "also known as the
+"staging area"", "is what you use to prepare the contents of the next
+commit". You choose which changed files go into a commit by adding them
+to the index.</li>
+<li>A <strong>branch</strong> is a separate line of work. The Pro Git
+book puts it simply: "A branch in Git is simply a lightweight movable
+pointer to one of these commits." Creating one costs almost nothing,
+which is why the workflow below creates one for every change.</li>
+<li><strong>Merging</strong> brings the commits of one branch into
+another. Git describes <code>git merge</code> as: "Join two or more
+development histories together".</li>
+</ul>
+<p>The working rule that follows is the heart of detection as code:
+<strong>the main branch holds what is in production, and nothing reaches
+it without review.</strong> All work happens on other branches.</p>
+<h2 id="2-gulf-meridian-banks-detection-repository">2. Gulf Meridian
+Bank's detection repository</h2>
+<p>The bank keeps its detections in a repository called
+<code>gmb-detections</code>. Its layout is this course's own invention,
+chosen to show what a detection repository needs; real teams lay theirs
+out in many ways.</p>
+<pre class="text"><code>gmb-detections/
+    README.md
+    rules/
+        windows/
+            security/
+            process_creation/
+    docs/
+    tests/
+    pipelines/
+    checklists/
+        review-checklist.md</code></pre>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Folder</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>rules/</code></td>
+<td>One Sigma rule per file, sorted by log source, named as the
+specification suggests: lower case with underscores, ending
+<code>.yml</code></td>
+</tr>
+<tr class="even">
+<td><code>docs/</code></td>
+<td>One ADS document per rule, with the same base name, so that
+<code>admin_tool_outside_it.yml</code> has
+<code>admin_tool_outside_it.md</code></td>
+</tr>
+<tr class="odd">
+<td><code>tests/</code></td>
+<td>Sample events for each rule: events that must make it fire and
+events that must not (Lesson S05-L04)</td>
+</tr>
+<tr class="even">
+<td><code>pipelines/</code></td>
+<td>The bank's processing pipeline: how Sigma field names and log
+sources map to the bank's Splunk indexes and fields</td>
+</tr>
+<tr class="odd">
+<td><code>checklists/</code></td>
+<td>The review checklist every change is checked against</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three design choices matter more than the folder names. The rule, its
+documentation and its tests live side by side, so one change can update
+all three and a reviewer sees them together. The mapping to the SIEM is
+a file in the repository, so a change to it is reviewed like a change to
+a rule. And the checklist is in the repository too, so changing what
+reviewers must check is itself a reviewed change.</p>
+<p>The repository's main branch is called <code>main</code>. Git's own
+book uses <code>master</code> in its examples; the name is a team's
+choice.</p>
+<h2 id="3-making-a-change-on-a-branch">3. Making a change on a
+branch</h2>
+<p>Rana Saleh, the bank's detection engineer, is adding the
+administrative-tools detection from Lesson S05-L02. Here are the
+commands she runs, with what Git's documentation says each one does.</p>
+<p>She starts a new branch from <code>main</code> and switches to it.
+<code>git switch</code> "Switch branches"; its <code>-c</code> option
+will "Create a new branch named <new-branch> starting at <start-point>
+before switching to the branch."</p>
+<pre class="text"><code>git switch main
+git switch -c add-admin-tool-outside-it</code></pre>
+<p>She writes the three files: the rule in
+<code>rules/windows/process_creation/</code>, the ADS document in
+<code>docs/</code>, and the sample events in <code>tests/</code>. Then
+she checks what Git sees. <code>git status</code> will "Show the working
+tree status": which files have changed and which are ready to
+commit.</p>
+<pre class="text"><code>git status</code></pre>
+<p>She adds the three files to the index and commits them with a
+message. <code>git add</code> will "Add file contents to the index";
+<code>git commit -m</code> uses the text after <code>-m</code> "as the
+commit message".</p>
+<pre class="text"><code>git add rules/windows/process_creation/admin_tool_outside_it.yml
+git add docs/admin_tool_outside_it.md
+git add tests/admin_tool_outside_it.positive.jsonl tests/admin_tool_outside_it.negative.jsonl
+git commit -m &quot;Add admin tool outside IT detection with ADS document and tests&quot;</code></pre>
+<p>Before asking for review, she compares her branch with
+<code>main</code>. <code>git diff</code> will "Show changes between
+commits, commit and working tree, etc"; the documentation's own example
+<code>git diff --merge-base main topic</code> will "Show changes on the
+topic branch since it branched off main".</p>
+<pre class="text"><code>git diff --merge-base main add-admin-tool-outside-it</code></pre>
+<p>Finally she sends the branch to the bank's shared repository.
+<code>git push</code> will "Update remote refs along with associated
+objects". A <strong>remote</strong> is another repository that yours
+exchanges commits with; the documentation describes
+<code>git push</code> as updating branches "in one or more remote
+repositories from your local repository". Remotes have names: the
+documentation's example, <code>git push origin main</code>, pushes the
+local <code>main</code> branch to the remote named <code>origin</code>.
+In Rana's copy, <code>origin</code> is the name of the bank's shared
+repository, and she pushes her own branch the same way.</p>
+<pre class="text"><code>git push origin add-admin-tool-outside-it</code></pre>
+<p><strong>Branch names and commits.</strong> The bank's conventions,
+which are this course's suggestion rather than Git rules:</p>
+<ul>
+<li>A branch name is lower-case words joined by hyphens: first what the
+change does, <code>add-</code>, <code>fix-</code>, <code>tune-</code> or
+<code>retire-</code>, then the rule's file name without
+<code>.yml</code> and with hyphens for underscores. So the new rule
+<code>admin_tool_outside_it.yml</code> is added on
+<code>add-admin-tool-outside-it</code>, and a change to the spraying
+rule's threshold would be made on
+<code>tune-password-spray-one-source</code>.</li>
+<li>One detection, or one change to a detection, per branch. A branch
+that changes five rules gets a weaker review of each.</li>
+<li>The rule, its ADS document and its tests change in the same commit,
+so the history never shows a rule without its documentation.</li>
+<li>The message says what changed and why, in a sentence a stranger
+could understand a year later: "Exclude the training-room PC's address
+from the spray rule, review by 31 March 2027: its shared sign-ins
+crossed the threshold in December" is useful; "fix" is not.</li>
+<li>No secrets, no real customer data, and no production log extracts in
+the repository. Test events are written or anonymised for the
+purpose.</li>
+</ul>
+<h2 id="4-pull-requests-and-the-review-checklist">4. Pull requests and
+the review checklist</h2>
+<p>Git itself has a modest command for asking someone to take your
+changes: <code>git request-pull</code>, which "Generates a summary of
+pending changes", or in its description, "a request asking your upstream
+project to pull changes into their tree." If your team keeps its
+repository on a Git hosting platform, the platform may offer the same
+idea as a page: in this course, a <strong>pull request</strong> is a
+proposal to merge a branch, showing its commits and its differences
+against the main branch, where reviewers comment on lines, record a
+decision, and the branch is merged once it is approved. What a platform
+calls it and what it offers are in that platform's own documentation;
+this course describes the practice, not any product.</p>
+<p>A platform may also be able to make the rules of the workflow
+compulsory, for example by refusing a merge until a reviewer has
+approved, or until the automated checks of Lesson S05-L04 have passed.
+Check your own platform's documentation for whether it can, and how;
+this course does not describe any product's settings. Without such a
+setting, the rules are the team's agreement, and the review record shows
+whether they were kept.</p>
+<p><strong>What the reviewer reads.</strong> The reviewer reads the
+change, not the whole repository: the difference between the branch and
+<code>main</code>, file by file. For a new detection that is the rule,
+the document and the tests; for a change, it is usually a few lines, and
+the review asks whether those few lines do what the message says, and
+nothing else.</p>
+<p><strong>The review checklist.</strong> A <strong>review
+checklist</strong> is a fixed list of questions a reviewer answers for
+every change, so that review does not depend on what each reviewer
+happens to remember. The bank's checklist has five parts. The lab's
+<code>review-checklist.txt</code> is a fuller version of it.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Questions (summary)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rule format</td>
+<td>Does the rule follow the Sigma specification: mandatory fields, a
+new <code>id</code>, valid <code>status</code> and <code>level</code>, a
+<code>logsource</code> that fits the data, modifiers that exist, a
+readable condition?</td>
+</tr>
+<tr class="even">
+<td>Logic against the goal</td>
+<td>Does the condition select exactly what the Goal says? Do the field
+names exist in the data? Are case, quotes and paths handled? Are the
+look-alikes excluded, and nothing more?</td>
+</tr>
+<tr class="odd">
+<td>Evidence</td>
+<td>Has the author checked the rule against real or sample data, and
+does the result match what the requirement expects? Does each figure say
+what was measured and over what period? Are there positive and negative
+tests?</td>
+</tr>
+<tr class="even">
+<td>Documentation</td>
+<td>Are all nine ADS sections present and specific? Do the tags, false
+positives and level agree with the document?</td>
+</tr>
+<tr class="odd">
+<td>Release</td>
+<td>Is there a release plan with a trial period and a rollback (Lesson
+S05-L05)? Is anything left for the converter or backend written
+down?</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Review comments.</strong> The reviewer writes each finding as
+a comment on the line it concerns, naming the file and the line number,
+the checklist item, and what to change. Each comment is labelled:</p>
+<ul>
+<li><strong>Must fix</strong>: the change cannot be merged until this is
+fixed, because it affects what the rule selects, whether it can be
+trusted, or whether it meets the team's policy.</li>
+<li><strong>Suggestion</strong>: an improvement the author may take or
+leave, such as clearer wording or a better name.</li>
+</ul>
+<p><strong>The decision.</strong> The bank's reviewers then record one
+of two decisions. These names are this course's.</p>
+<ul>
+<li><strong>Approve</strong>: no must-fix comments. The branch can be
+merged once the checks pass; any suggestions are left to the
+author.</li>
+<li><strong>Request changes</strong>: at least one must-fix comment. The
+author fixes each one, usually in a new commit on the same branch with a
+message that names what was fixed, and the reviewer checks the fixes
+before approving.</li>
+</ul>
+<p>The decision follows from the comments, not from a general
+impression: a review with one must-fix comment is "request changes",
+however good the rest is.</p>
+<p><strong>Who reviews.</strong> Session 01's release stage requires
+review by someone other than the author. At the bank, a senior analyst
+on the SOC's review rota reviews detection changes, and the SOC lead,
+Karim Nassar, approves any change that a reviewer marks as needing a
+decision beyond the checklist. A good reviewer is independent enough to
+say no: reviewing your own change, or approving a friend's without
+reading the difference, defeats the purpose.</p>
+<p><strong>A review in practice.</strong> A month after release, an
+analyst proposes a change to the spraying detection from Lesson S05-L01.
+The difference the reviewer sees is two lines in the rule and one in the
+document:</p>
+<pre class="text"><code>-        gte: 10
++        gte: 15</code></pre>
+<pre class="text"><code>-- 10 distinct accounts: no other source exceeded two on the measured day.
++- 15 distinct accounts: raised to stop alerts from the training-room PC.</code></pre>
+<p>The reviewer works through the checklist rather than reacting to the
+numbers. Rule format: unchanged and valid. Logic against the goal: the
+goal is still "one source failing against many accounts", and 15 still
+means many, but a spray of 10 to 14 accounts from one source is now
+missed. Evidence: the message mentions a training-room PC; how many
+accounts did it fail against, on how many days, and is there a narrower
+fix, such as an exclusion for that one address with a review date?
+Documentation: the Blind Spots and Assumptions section must now say that
+sprays below 15 accounts are missed. Release: the change needs a trial
+comparing old and new results (Lesson S05-L05).</p>
+<p>The reviewer records <strong>request changes</strong>, with three
+must-fix comments: on the threshold line, that the change widens a blind
+spot without evidence that a narrower fix will not do (Logic and
+Evidence); on the document's line, that the new blind spot is not
+written (Documentation); and on the pull request itself, that there is
+no release plan (Release). None is about the person who proposed it, and
+each says what to bring back. The author's fix arrives as a further
+commit on the same branch, with a message such as "Keep spray threshold
+at 10; exclude training-room PC address until 31 March 2027; document
+the exclusion".</p>
+<p><strong>Good review habits.</strong> Comment on the line, not the
+person. Say which checklist item a comment belongs to. Separate "must
+fix" from "suggestion". And test what you can: a reviewer who checks one
+field name against the data catches more than one who only reads the
+YAML.</p>
+<h2 id="5-history-who-changed-what-and-when">5. History: who changed
+what, and when</h2>
+<p>Once every change goes through commits, the repository's history
+answers questions that used to need an investigation.</p>
+<p><code>git log</code> will "Show commit logs", "in reverse
+chronological order by default". With a file name it lists only the
+commits that changed that file; <code>--follow</code> continues "listing
+the history of a file beyond renames (works only for a single file)",
+and <code>-p</code> shows each change in full.</p>
+<pre class="text"><code>git log --follow -p rules/windows/security/password_spray_one_source.yml</code></pre>
+<p><code>git blame</code> will "Show what revision and author last
+modified each line of a file". It is the quickest way to find when a
+threshold or an exclusion line arrived, and so which commit message
+explains it.</p>
+<pre class="text"><code>git blame rules/windows/process_creation/admin_tool_outside_it.yml</code></pre>
+<p><code>git show</code> will "Show various types of objects"; given a
+commit id, it shows that commit's message and changes.</p>
+<p><code>git tag</code> will "Create, list, delete or verify tags". A
+<strong>tag</strong> names one commit permanently, which suits a
+release: the bank tags each release of its detection content, so that
+"what was in production on 12 January?" has a precise answer.
+<code>-a</code> makes "an unsigned, annotated tag object", which carries
+its own message.</p>
+<pre class="text"><code>git tag -a detections-2026-12-23 -m &quot;Release: admin tool outside IT added&quot;</code></pre>
+<p><code>git revert</code> will "Revert some existing commits", and
+records "some new commits to reverse the effect of some earlier commits
+(often only a faulty one)". That is how a bad change is undone without
+rewriting history: the mistake and its correction both stay on the
+record. Lesson S05-L05 uses it as one form of rollback.</p>
+<p><strong>What history gives a SOC.</strong> Three everyday uses:</p>
+<ul>
+<li><strong>An alert stopped.</strong> <code>git log</code> on the rule
+shows whether anyone changed it, when, and with what reason. If nobody
+did, the cause is in the data (Session 03), not the logic.</li>
+<li><strong>An exclusion looks too wide.</strong> <code>git blame</code>
+finds the commit that added it; the commit message and the pull request
+record why, who approved it and when it was meant to be reviewed.</li>
+<li><strong>An auditor asks.</strong> The tags show which version was
+running on a given date, and the log shows every change since, each with
+a reviewer.</li>
+</ul>
+<p>History is only as good as the messages and the discipline. A change
+made directly in the SIEM, bypassing the repository, leaves no trace in
+Git and makes the repository wrong. At the bank, the team has agreed
+that the repository is the only place a detection is changed, and checks
+from time to time that the SIEM still matches it.</p>
+<h2 id="6-putting-it-together">6. Putting it together</h2>
+<p>The whole workflow for one change, as the bank runs it:</p>
+<ol type="1">
+<li>Start a branch from <code>main</code> named for the change.</li>
+<li>Change the rule, its ADS document and its tests together.</li>
+<li>Check the rule against the data yourself, and run the automated
+checks locally (Lesson S05-L04).</li>
+<li>Commit with a message that says what and why; push the branch.</li>
+<li>Open a pull request with the release plan in its description (Lesson
+S05-L05).</li>
+<li>A reviewer works through the checklist, comments on lines, and
+records a decision.</li>
+<li>The author fixes each must-fix comment in a new commit; the reviewer
+checks the fixes and approves.</li>
+<li>The automated checks pass; the branch is merged into
+<code>main</code>.</li>
+<li>The release is tagged, deployed to the trial, and monitored.</li>
+<li>If it goes wrong, revert the commit and redeploy the previous
+version.</li>
+</ol>
+<p>Steps 1, 6 and 7 are what the lab practises. You will write a rule
+and its ADS document, then review another rule and document as a
+pull-request review: the branch name the change should come from,
+comments tied to line numbers, a decision, and the commit message the
+author should use for the fix, all on the files, without Git.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague fixed a spelling mistake in a rule's description, raised
+a threshold and added a new exclusion in one commit with the message
+"updates". What two problems does this create, and how should the work
+have been split?</li>
+</ol>
+<p>Answer: The reviewer cannot judge the threshold and the exclusion
+separately, and the history cannot explain either: a year later nobody
+can tell why the threshold or the exclusion changed. Each change should
+be its own commit, preferably its own branch and review, with a message
+saying what changed and why, and the threshold and exclusion each with
+evidence.</p>
+<ol start="2" type="1">
+<li>Why does the bank keep the rule, its ADS document and its tests in
+the same repository and change them in the same commit?</li>
+</ol>
+<p>Answer: So that a reviewer sees all three together and can check that
+they agree, and so that the history never holds a version of the rule
+without matching documentation and tests.</p>
+<ol start="3" type="1">
+<li>An analyst notices that a detection's alerts stopped on a known
+date. Which Git command answers whether the rule itself changed, and
+what do you conclude if it did not?</li>
+</ol>
+<p>Answer: <code>git log</code> on the rule's file (with
+<code>--follow</code> if it may have been renamed) lists every commit
+that changed it. If no commit is near the date, the logic did not change
+in the repository, so look at the data reaching the detection, or at a
+change made directly in the SIEM outside the repository.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Branch</strong> — In Git, a movable pointer to a commit that
+marks a separate line of work; changes are made on a branch and merged
+when approved.</li>
+<li><strong>Commit</strong> — In Git, one recorded change to a
+repository, with an author, a date, a message and a link to the commit
+before it.</li>
+<li><strong>Git</strong> — A version control system that records every
+change to a repository as commits, with branches for separate lines of
+work.</li>
+<li><strong>Index</strong> — In Git, the staging area used to prepare
+the contents of the next commit.</li>
+<li><strong>Merge</strong> — In Git, joining the commits of one branch
+into another, such as a reviewed branch into the main branch.</li>
+<li><strong>Pull request</strong> — A proposal to merge a branch, shown
+as a page on a Git hosting platform where the team uses one, with the
+branch's differences, the reviewers' comments and decision, and the
+merge once approved.</li>
+<li><strong>Remote</strong> — In Git, another repository that yours
+exchanges commits with, such as a team's shared repository, known by a
+name such as <code>origin</code>.</li>
+<li><strong>Repository</strong> — The set of files Git manages, together
+with their complete history.</li>
+<li><strong>Review checklist</strong> — A fixed list of questions a
+reviewer answers for every change, so that review does not depend on
+what each reviewer remembers.</li>
+<li><strong>Tag</strong> — In Git, a permanent name for one commit, used
+to mark a release.</li>
+<li><strong>Version control</strong> — The practice of recording every
+change to a set of files so that any earlier state can be seen, compared
+and restored.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>The main branch holds what is in production; every change is made on
+its own branch and merged only after review.</li>
+<li>A detection's rule, ADS document and tests live together and change
+in the same commit, with a message that says what and why.</li>
+<li>A pull request shows the change and collects comments and a
+decision; a review checklist makes the review consistent. Comments are
+tied to lines and labelled must fix or suggestion; the decision is
+approve or request changes.</li>
+<li><code>git log</code>, <code>git blame</code> and
+<code>git show</code> answer "what changed, when and why"; tags mark
+releases; <code>git revert</code> undoes a change while keeping the
+record.</li>
+<li><strong>Practical takeaway:</strong> review the difference, not the
+whole file, against the checklist, and tie every comment and the
+decision to a checklist item.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>git-switch</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-switch">https://git-scm.com/docs/git-switch</a></li>
+<li><em>git-commit</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-commit">https://git-scm.com/docs/git-commit</a></li>
+<li><em>git-add</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-add">https://git-scm.com/docs/git-add</a></li>
+<li><em>git-diff</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-diff">https://git-scm.com/docs/git-diff</a></li>
+<li><em>git-request-pull</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-request-pull">https://git-scm.com/docs/git-request-pull</a></li>
+<li><em>git-log</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-log">https://git-scm.com/docs/git-log</a></li>
+<li><em>git-blame</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-blame">https://git-scm.com/docs/git-blame</a></li>
+<li><em>git-revert</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/git-revert">https://git-scm.com/docs/git-revert</a></li>
+<li><em>Branches in a Nutshell</em>, Pro Git, 2nd edition, git-scm.com:
+<a
+href="https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell">https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S05-L02.html">← S05-L02 — Documenting a detection with the ADS framework</a><a href="S05-L04.html">S05-L04 — Automated checks before release →</a></nav></main></body></html>

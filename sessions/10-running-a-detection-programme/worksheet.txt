@@ -1,0 +1,14 @@
+Capstone deliverable: a detection pack for Al Noor Health
+
+Complete the capstone (see the Capstone lesson in this session) and submit the Al Noor Health pack: backlog, data audit, five documented and tested detections (each given in SPL and in Sigma), a tuning record, a coverage map and a one-page leadership report. It is due two weeks after the session. The pass mark is 70 out of 100. You do not need Splunk; the SPL and Sigma are marked as written logic. Mark anything you have not run or converted as not run. Use only the fictional organisation and the files given; do not include real names, employers, rules or logs.
+
+The form: fill in pack-template.txt, delete the lines that start with #, and paste the whole pack here as one answer. This box takes at most 20,000 characters, counting spaces and line ends. Text beyond the limit is lost, and you may see no warning. Aim for 18,000 characters, and check after pasting that END OF PACK is there. You cannot attach files. Keep your working files yourself.
+
+The parts, with their budgets in characters:
+PART 1 BACKLOG (2,150): your eight highest rows, what you left out, why the first three are first
+PART 2 DATA AUDIT (1,250): four findings and one change request
+PART 3 FIVE DETECTIONS (11,000): why these five; for each a short record with the SPL, the Sigma rule and the test; one full ADS document, for the one you choose
+PART 4 TUNING RECORD (700): one of the five
+PART 5 COVERAGE MAP (1,000): one line for each backlog row
+PART 6 LEADERSHIP REPORT (1,900): one page of at most 350 words
+END OF PACK

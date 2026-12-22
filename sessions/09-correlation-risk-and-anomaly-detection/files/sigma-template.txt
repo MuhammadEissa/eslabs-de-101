@@ -1,0 +1,55 @@
+# DE 101 Session 09 lab: Sigma template (Sigma and Sigma correlation specifications v2.1.0).
+# The risk detection reads alerts, not raw events. It therefore needs two kinds of rule:
+#   1. a base rule that selects the contributing alerts, and
+#   2. a correlation rule that counts over them for one kind of entity.
+# Write a second correlation rule for the other kind of entity: users and hosts are never added together.
+# An alert whose user is - still belongs to its host. If you filter it out, do so only in the base rule
+# that the users' correlation reads, and give the hosts' correlation a base rule without that filter.
+# Replace every <...> placeholder and delete the lines you do not need.
+# Field names: use the names in gmb9-alerts exactly as written, such as detection_id, user and host.
+# The logsource values are this course's choice; they were not checked against Sigma's log source taxonomy.
+# Correlation types you may need (see the specification): event_count, value_count, temporal,
+# temporal_ordered. value_count needs a "field" line under "condition" that names the field whose
+# different values are counted.
+# Sigma cannot read the bank's scoring table. Say in the description what your rule selects instead,
+# and show in your justification whether that gives the same entities as the bank's rule.
+title: <short name of the contributing alerts>
+id: <a new random UUID>
+name: <short_name_in_lower_case_with_underscores>
+status: experimental
+description: <what the base rule selects; it is not an alert on its own>
+author: <your name>
+date: <YYYY-MM-DD>
+logsource:
+    product: gmb-course
+    service: alerts
+detection:
+    selection:
+        detection_id:
+            - <detection id>
+            - <detection id>
+    filter_<name>:
+        <FieldName>: '<value>'
+    condition: selection and not filter_<name>
+level: informational
+---
+title: <short name of the risk detection, for one kind of entity>
+id: <another new random UUID>
+status: experimental
+description: <what it detects, and anything it cannot express>
+correlation:
+    type: <correlation type>
+    rules:
+        - <the name of the base rule>
+    group-by:
+        - <the field that names the entity>
+    timespan: <the window, for example 7d>
+    condition:
+        field: <the field whose different values are counted, if the type needs one>
+        gte: <number>
+falsepositives:
+    - <an ordinary situation that could still match>
+tags:
+    - attack.<tactic name>
+    - attack.<technique identifier in lower case>
+level: <informational, low, medium, high or critical>

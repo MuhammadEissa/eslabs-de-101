@@ -1,0 +1,500 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S04-L03 — Logic errors that make detections miss or flood | DE 101</title><meta name="description" content="Session 04: Writing Detection Logic in SPL"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/04-writing-detection-logic-in-spl/S04-L03-logic-errors-that-make-detections-miss-or-flood.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Writing Detection Logic in SPL</p><h1>S04-L03 — Logic errors that make detections miss or flood</h1><h2 id="overview">Overview</h2>
+<p>Most broken detections are not broken by a typing mistake. They are
+broken by logic that does exactly what it says and not what its author
+meant: a window that is too short, a wildcard that matches far more than
+intended, a comparison that is fooled by capital letters, or a count of
+the wrong thing. These errors make a detection miss the attack it was
+built for, or drown the SOC in alerts about something else. This lesson
+names the four families of logic error, shows how each one happens in
+SPL and Sigma, and gives you a checklist to run before any detection
+leaves your hands.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S04-O3</strong> Avoid the common logic errors: wrong
+time window, unbounded wildcards, case and encoding evasion, counting
+the wrong thing</li>
+</ul>
+<h2 id="1-wrong-time-window">1. Wrong time window</h2>
+<p>A <strong>logic error</strong> is a flaw in detection logic that
+makes it select something other than the behaviour it was written for,
+even though the query runs without any error message. Time is where most
+of them start, in four ways.</p>
+<p><strong>The search range and the schedule do not fit
+together.</strong> A detection that runs every 15 minutes over the last
+10 minutes never sees 5 minutes out of every 15. A detection that runs
+every 10 minutes over the last 60 reads each event six times and can
+alert on the same activity six times. The search range should cover the
+schedule interval, plus a margin for events that arrive late, and the
+logic or alert settings should stop a single event raising repeated
+alerts.</p>
+<p><strong>The window is shorter than the behaviour.</strong> A
+threshold of "ten in five minutes" says nothing about an attacker who
+makes ten attempts in fifteen. Every window is a bet on how fast the
+behaviour happens. Write down the speed you are betting on, and the
+evidence for it, as you would for any constant.</p>
+<p><strong>Fixed buckets split the behaviour.</strong> Lesson S04-L01
+showed that <code>bin</code> puts events into buckets that start at
+fixed clock times, so a burst across a bucket edge can be split and
+missed. Sigma's correlation specification makes the same point about
+rules converted with fixed boundaries: they "could cause false
+negatives".</p>
+<p><strong>Clock and time zone.</strong> Splunk stores
+<code>_time</code> "in UNIX time, even though it displays in a human
+readable format". That is a single, unambiguous instant. The trouble
+starts when a detection turns that instant into an hour of the day, a
+working day or a date, because then it has to choose a time zone. Office
+hours are local; many logs, including this course's files, record time
+in UTC. Gulf Meridian Bank's offices work 08:00 to 17:00 Gulf Standard
+Time, which is UTC+4, so 08:00 in Dubai is 04:00 in the logs. A
+detection written with local hours against UTC data is wrong by four
+hours in every comparison, which the worked detection below shows on the
+course data.</p>
+<h2 id="2-unbounded-wildcards">2. Unbounded wildcards</h2>
+<p>An <strong>unbounded wildcard</strong> is a wildcard with nothing to
+stop it at one or both ends, such as <code>*net*</code>, so it matches
+the intended value and anything else that happens to contain the same
+characters. It causes two problems at once.</p>
+<p><strong>It matches too much.</strong> Suppose a detection is meant to
+notice the Windows <code>net.exe</code> command and is written as
+<code>Image="*net*"</code>. It matches <code>net.exe</code>, but also
+<code>netsh.exe</code>, <code>netstat.exe</code>, any program in a
+folder whose name contains "net", and any path with "Internet" in it.
+The detection floods, the analysts learn to ignore it, and the one
+<code>net.exe</code> that mattered is lost in the noise.</p>
+<p><strong>It costs too much.</strong> Splunk's Search Manual advises
+"Avoid using wildcards at the beginning of search terms" and warns that
+wildcards in the middle of a string, especially next to punctuation such
+as <code>-</code> or <code>_</code>, "might cause inconsistent results".
+An unbounded wildcard is both.</p>
+<p>The fix is to say where the value must sit:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Intent</th>
+<th>Unbounded</th>
+<th>Bounded in SPL</th>
+<th>Bounded in Sigma</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The program is <code>net.exe</code></td>
+<td><code>Image="*net*"</code></td>
+<td><code>Image="*\\net.exe"</code></td>
+<td>the <code>endswith</code> modifier on <code>Image</code>, value
+<code>\net.exe</code></td>
+</tr>
+<tr class="even">
+<td>The path is under one folder</td>
+<td><code>Image="*Temp*"</code></td>
+<td><code>Image="C:\\Users\\*\\AppData\\Local\\Temp\\*"</code></td>
+<td>the <code>startswith</code> modifier with the full folder, or
+<code>contains</code> with a backslash on both sides</td>
+</tr>
+<tr class="odd">
+<td>A command-line switch is present</td>
+<td><code>CommandLine="*-s*"</code></td>
+<td>Split the command line into words and compare whole words</td>
+<td>the <code>contains</code> modifier with the full switch and a
+leading space, or the <code>re</code> modifier</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two of these rows still have a leading wildcard, because the start of
+a path varies. That is acceptable when the search has already been
+narrowed by index, source type and event code, and when the wildcard is
+bounded on the other side by a backslash or a full file name. What is
+never acceptable is a wildcard that is unbounded on both sides of a
+short string.</p>
+<p>Sigma is clearer than SPL here, because its modifiers say the intent
+in words: <code>startswith</code>, <code>endswith</code> and
+<code>contains</code>, which "Puts <code>*</code> wildcards around the
+values". When you find yourself writing <code>contains</code> on a short
+value, ask whether you mean <code>endswith</code> or
+<code>startswith</code>.</p>
+<h2 id="3-case-and-encoding-evasion">3. Case and encoding evasion</h2>
+<p><strong>Case evasion</strong> is when an attacker, a tool or simply a
+different log source writes a value in different letter case, so that a
+case-sensitive comparison misses it. <strong>Encoding evasion</strong>
+is when the same behaviour is written in a different form, such as an
+encoded command, a shortened parameter or a different separator, so that
+a literal match misses it.</p>
+<h3 id="know-where-spl-is-case-sensitive">Know where SPL is
+case-sensitive</h3>
+<p>SPL is not consistent about case, and the differences are
+documented:</p>
+<ul>
+<li><strong><code>search</code> terms and field values: not
+case-sensitive.</strong> "By default, searches are case-insensitive."
+The <code>CASE()</code> directive asks for a case-sensitive match when
+you need one.</li>
+<li><strong>Field names: case-sensitive.</strong> "Field names are case
+sensitive, but field values are not."</li>
+<li><strong><code>where</code> and <code>eval</code>:
+case-sensitive.</strong> The <code>where</code> reference states "The
+<eval-expression> is case-sensitive", and the <code>like()</code>
+function "performs a case-sensitive match".</li>
+<li><strong>CSV lookups: case-sensitive by default.</strong> In the
+lookup definition, the "Case sensitive match" option is "Selected by
+default".</li>
+</ul>
+<p>So a detection that filters with <code>search</code> terms is safe
+from case evasion, and the same logic moved into a <code>where</code>
+clause or matched against a lookup is not. The standard defence is to
+<strong>normalise</strong> before comparing: convert the value and the
+thing you compare it with to lower case with <code>lower()</code>, and
+store lookup keys in lower case. Then the logic reads the same whatever
+the source does.</p>
+<p>The search below keeps successful logons by two named administrator
+accounts, whatever case the events record them in, by lowering the field
+before comparing it with lower-case names:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4624
+| eval account=lower(TargetUserName)
+| where in(account, &quot;adm-it01&quot;, &quot;adm-it03&quot;)</code></pre>
+<p>In Sigma the default is already the safe one. The specification says
+"All values are treated as case-insensitive strings", and the
+<code>cased</code> modifier exists for the rare case where you want a
+case-sensitive match. Regular expressions are the exception: "Regex is
+matched case-sensitive by default", and the <code>re|i</code> modifier
+makes them case-insensitive. When a Sigma rule is converted to SPL,
+check that the converted query keeps the case-insensitive meaning,
+especially if it uses <code>where</code>.</p>
+<h3 id="allow-for-more-than-one-spelling">Allow for more than one
+spelling</h3>
+<p>The same behaviour can be written in several ways, and detections
+that match one exact string miss the others. Four common forms:</p>
+<ul>
+<li><strong>Encoded content.</strong> PowerShell's
+<code>-EncodedCommand</code> parameter "Accepts a base-64-encoded string
+version of a command", and Microsoft states "The string must be
+formatted using UTF-16LE character encoding". The command an analyst
+cares about is therefore not readable in the command line at all.
+Detections look for the parameter, or decode the content, rather than
+for the hidden words. Sigma has modifiers for searching inside encoded
+text: <code>base64</code>, <code>base64offset</code> and
+<code>utf16le</code>.</li>
+<li><strong>Parameter names in different forms.</strong> A command line
+can name the same parameter in more than one way, and in different case;
+Microsoft's PowerShell page notes that "All parameters are
+case-insensitive". Which shortened forms a program accepts is a question
+for that program's own documentation, so a detection's requirement
+should list the forms it must cover, and its tests should include each
+one.</li>
+<li><strong>Different separators.</strong> Sigma's <code>windash</code>
+modifier exists because, in the specification's words, "Windows command
+line flags can often be indicated by both characters", meaning
+<code>-</code> and <code>/</code>, and it also covers dash-like
+characters such as the en dash.</li>
+<li><strong>Quotes and spacing.</strong> A path can be quoted or not,
+and a command line can have extra spaces. Strip a leading quote before
+comparing a path, and compare whole words rather than raw
+positions.</li>
+</ul>
+<p>The principle behind all four: decide what the behaviour is (a
+program started with a particular capability), then match every way of
+writing it that your requirement names, and test each.</p>
+<h2 id="4-counting-the-wrong-thing">4. Counting the wrong thing</h2>
+<p>A threshold is only as good as what it counts. Three versions of this
+error are common.</p>
+<p><strong>Counting events instead of entities.</strong>
+<code>count</code> counts events; <code>dc()</code> counts distinct
+values. A detection for "one source trying many accounts" that uses
+<code>count</code> cannot tell 30 accounts tried once from one account
+tried 30 times, as Lesson S04-L01 showed. Before you write
+<code>count</code>, say aloud what one unit is: an event, an account, a
+host, a source address, a command line.</p>
+<p><strong>Counting the evidence instead of the subject.</strong> The
+alert should be about the thing an analyst must act on. A detection
+whose real question is "did a risky change succeed?" should produce one
+result per successful change, with the earlier events as context, not
+one result per earlier event. Otherwise one incident raises twenty
+alerts, and the alert count stops meaning anything.</p>
+<p><strong>Counting with missing or empty values.</strong> Grouping by a
+field assumes every event has a sensible value in it. Splunk's
+<code>stats</code> page does not say what happens to events that lack a
+<code>BY</code> field, so do not rely on either behaviour: give the
+field a value first, with <code>fillnull</code> ("Replaces null values
+with a specified value") or <code>coalesce</code> (which "returns the
+first value that is not NULL"), or filter those events out deliberately.
+Placeholder values cause the opposite problem. Windows logon events in
+this course's data record <code>-</code> in <code>IpAddress</code> for
+local logons, so every local failure on a server groups under the same
+"address" and can push it over a threshold that was meant for one remote
+source.</p>
+<p>The same caution applies to filters. Splunk's <code>search</code>
+reference notes that <code>fieldA!="value2"</code> returns only events
+where <code>fieldA</code> exists, while <code>NOT fieldA=*</code>
+returns the events where it does not. An exclusion written with
+<code>!=</code> silently drops every event that lacks the field.</p>
+<h2 id="5-a-pre-release-checklist">5. A pre-release checklist</h2>
+<p>Run these questions against every detection before it is reviewed.
+Each one maps to an error above.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Error it catches</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Does the search range cover the schedule interval, with a margin for
+late events?</td>
+<td>Gaps and repeats</td>
+</tr>
+<tr class="even">
+<td>What speed does each window assume, and what is the evidence?</td>
+<td>Window shorter than the behaviour</td>
+</tr>
+<tr class="odd">
+<td>Could the behaviour straddle a bucket edge?</td>
+<td>Fixed-bucket splits</td>
+</tr>
+<tr class="even">
+<td>Is every time-of-day or date comparison in the right time zone?</td>
+<td>Time zone error</td>
+</tr>
+<tr class="odd">
+<td>Is every wildcard bounded on at least one side, and does it mean
+what it says?</td>
+<td>Unbounded wildcards</td>
+</tr>
+<tr class="even">
+<td>Is any comparison done in <code>where</code>, <code>eval</code> or a
+lookup, and is the value normalised first?</td>
+<td>Case evasion</td>
+</tr>
+<tr class="odd">
+<td>Does the requirement list the spellings to cover, and does the test
+include each?</td>
+<td>Encoding evasion</td>
+</tr>
+<tr class="even">
+<td>What is one unit of the count, and is it the thing the alert is
+about?</td>
+<td>Counting the wrong thing</td>
+</tr>
+<tr class="odd">
+<td>What happens to events where a grouped or filtered field is missing
+or <code>-</code>?</td>
+<td>Missing values</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice an interactive logon or an unlock on a bank workstation
+outside the bank's extended working hours, which the SOC sets as 06:00
+to 20:00 Gulf Standard Time (UTC+4). Someone at a teller's desk at 02:00
+may be a cleaner who found a written-down password, an insider, or a
+remote intruder on a workstation they have taken over. ATT&amp;CK v20.1
+lists the use of stolen legitimate credentials under T1078 Valid
+Accounts, with sub-technique T1078.002 Domain Accounts.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Windows Security event 4624 (successful logon) in
+<code>gmb-windows-security</code>, from the bank's workstations, whose
+<code>host</code> names start <code>GMB-WKS-</code>. Fields:
+<code>windows_event_code</code>, <code>LogonType</code> (2 is an
+interactive logon at the keyboard and 7 an unlock, in Microsoft's list),
+<code>TargetUserName</code>, <code>host</code>, and
+<code>timestamp_utc</code>, which is UTC.</p>
+<h3 id="logic">Logic</h3>
+<p>The detection keeps interactive logons and unlocks on workstations,
+takes the hour from the UTC timestamp, and keeps those before 02:00 or
+from 16:00 UTC, which is outside 06:00–20:00 in Gulf time. It then
+summarises by account and workstation.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4624 (LogonType=2 OR LogonType=7) host=&quot;GMB-WKS-*&quot;
+| eval utc_hour=tonumber(substr(timestamp_utc, 12, 2))
+| where utc_hour &lt; 2 OR utc_hour &gt;= 16
+| eval account=lower(TargetUserName)
+| stats count as logons min(timestamp_utc) as first_utc max(timestamp_utc) as last_utc by account host</code></pre>
+<p><code>substr(timestamp_utc, 12, 2)</code> takes the two characters of
+the hour from text such as <code>2026-11-17 13:40:00</code> (Splunk's
+<code>substr</code> counts from 1), and <code>tonumber</code> turns them
+into a number. Taking the hour from the UTC text keeps the logic
+independent of the time zone the search is displayed in.</p>
+<p>Now the error. An earlier draft wrote the working hours as they
+appear on the bank's office door,
+<code>utc_hour &lt; 6 OR utc_hour &gt;= 20</code>, but compared them
+with UTC hours. Applied to the course files (worked out from the CSV,
+not run in Splunk), the draft selects 69 logons by 30 different people,
+nearly every member of staff, because ordinary morning logons between
+06:00 and 10:00 Gulf time fall between 02:00 and 06:00 UTC. The
+corrected logic selects none: on that day the earliest interactive logon
+or unlock on a workstation was at 07:47 Gulf time and the latest at
+18:01. The draft also had a blind spot it did not show: a logon at 21:00
+Gulf time is 17:00 UTC, inside its "working hours".</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>Sigma's time modifiers extract a number, such as the hour, from a
+date value. The specification warns that they are "not designed to
+handle timezone or format conversions", so the rule lists UTC hours and
+says so in its description.</p>
+<pre class="yaml"><code>title: Workstation logon outside extended working hours
+id: 1c7a5e93-2d48-4b6f-a0e1-9f3b8c6d2e47
+status: experimental
+description: DE 101 S04 worked detection. Interactive logon or unlock on a workstation outside 06:00-20:00 Gulf Standard Time. Hours are UTC (UTC+4 offset applied by hand).
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+        LogonType:
+            - 2
+            - 7
+        host|startswith: &#39;GMB-WKS-&#39;
+    selection_time:
+        timestamp_utc|hour:
+            - 0
+            - 1
+            - 16
+            - 17
+            - 18
+            - 19
+            - 20
+            - 21
+            - 22
+            - 23
+    condition: selection and selection_time
+tags:
+    - attack.initial-access
+    - attack.t1078.002
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>06:00 to 20:00 Gulf time.</strong> The offices work 08:00 to
+17:00; two hours either side allows for early starters and late
+finishers. On the course day every workstation logon fell inside it.
+Reviewed after each quarter's results, and at once if branch opening
+hours change.</li>
+<li><strong>The UTC+4 offset.</strong> Written into the logic because
+the data is UTC and the requirement is local. If the logic is reused for
+an office in another time zone, the hours must be recalculated.</li>
+<li><strong>Logon types 2 and 7.</strong> Keyboard logons and unlocks
+are the ones that mean a person at the device. Network logons (type 3)
+happen at any hour from background tasks, so they are out of scope
+here.</li>
+<li><strong><code>GMB-WKS-</code> host prefix.</strong> Assumes the
+naming standard for workstations; servers are monitored by other
+detections.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Remote use of a workstation</strong> that produces no
+interactive logon or unlock, such as a remote tool running under an
+existing session.</li>
+<li><strong>Cached logons</strong> on a laptop away from the network
+(logon type 11 in Microsoft's list) are not selected.</li>
+<li><strong>Activity inside working hours.</strong> An intruder who
+works during the day is invisible to this detection by design.</li>
+<li><strong>Workstations outside the naming standard</strong>, and any
+day when the offices keep other hours, such as a public holiday, when
+the hours should be stricter.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>Staff working late at month end or during an incident, especially in
+finance and IT.</li>
+<li>Branch staff arriving early for a cash delivery.</li>
+<li>An IT engineer patching or rebuilding workstations overnight with a
+personal account rather than an administrator account.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A detection meant to find the <code>whoami.exe</code> command is
+written as <code>Image="*who*"</code>. Name two problems with it and
+give a bounded version.</li>
+</ol>
+<p>Answer: It matches any program or folder containing "who", so it can
+flood with unrelated programs, and its leading wildcard is the costly
+form Splunk advises against. Bounded: <code>Image="*\\whoami.exe"</code>
+in SPL, or <code>Image|endswith: '\whoami.exe'</code> in Sigma.</p>
+<ol start="2" type="1">
+<li>An analyst moves a filter from <code>search</code> terms
+(<code>User=admin*</code>) into
+<code>| where like(User, "admin%")</code>. What changes, and how do you
+fix it?</li>
+</ol>
+<p>Answer: <code>search</code> values are case-insensitive, but
+<code>like()</code> in <code>where</code> is case-sensitive, so
+<code>Admin01</code> and <code>ADMIN01</code> now slip through.
+Normalise first:
+<code>| eval user=lower(User) | where like(user, "admin%")</code>.</p>
+<ol start="3" type="1">
+<li>Why is an exclusion such as
+<code>ParentImage!="C:\\Tools\\agent.exe"</code> riskier than it
+looks?</li>
+</ol>
+<p>Answer: In <code>search</code>, <code>!=</code> returns only events
+where the field exists and has another value, so any event without
+<code>ParentImage</code> is silently dropped, not kept. If the intent is
+"keep everything except that parent", use
+<code>NOT ParentImage="C:\\Tools\\agent.exe"</code> or make sure the
+field is always present.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Case evasion</strong> — Avoiding a detection, deliberately
+or by accident, by writing a value in different letter case so that a
+case-sensitive comparison misses it.</li>
+<li><strong>Encoding evasion</strong> — Avoiding a detection by writing
+the same behaviour in a different form, such as an encoded command, a
+shortened parameter or a different separator, so that a literal match
+misses it.</li>
+<li><strong>Logic error</strong> — A flaw in detection logic that makes
+it select something other than the behaviour it was written for, while
+still running without any error message.</li>
+<li><strong>Normalise</strong> — To convert values to one standard form,
+such as lower case or a path without quotes, before comparing or
+grouping them.</li>
+<li><strong>Unbounded wildcard</strong> — A wildcard with nothing to
+stop it at one or both ends, such as <code>*net*</code>, so that it
+matches the intended value and anything else containing the same
+characters.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Time errors come from a range that does not fit the schedule, a
+window shorter than the behaviour, fixed-bucket splits, and time zones;
+<code>_time</code> is a UNIX instant, but hours of the day are
+local.</li>
+<li>Bound every wildcard on at least one side and say where the value
+must sit; Sigma's <code>startswith</code>, <code>endswith</code> and
+<code>contains</code> make the intent explicit.</li>
+<li><code>search</code> values are case-insensitive; <code>where</code>,
+<code>eval</code>, <code>like()</code> and CSV lookups by default are
+case-sensitive. Normalise with <code>lower()</code> before
+comparing.</li>
+<li>Count the thing the alert is about, as a distinct value if that is
+what you mean, and handle missing and placeholder values on
+purpose.</li>
+<li><strong>Practical takeaway:</strong> run the pre-release checklist
+on every detection, and keep one test event per spelling, case and edge
+the requirement names.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Use CASE() and TERM() to match phrases</em>, Splunk Enterprise
+10.9 Search Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/use-case-and-term-to-match-phrases">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/use-case-and-term-to-match-phrases</a></li>
+<li><em>where</em> command, Splunk Enterprise 10.9 SPL Search Reference,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/where">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/where</a></li>
+<li><em>Comparison and Conditional functions</em>, Splunk Enterprise
+10.9 SPL Search Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/comparison-and-conditional-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/comparison-and-conditional-functions</a></li>
+<li><em>search</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/search">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/search</a></li>
+<li><em>Sigma modifiers appendix</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md</a></li>
+<li><em>about_PowerShell_exe</em> (Windows PowerShell 5.1), Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1</a></li>
+<li><em>4624(S): An account was successfully logged on</em>, Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624</a></li>
+<li><em>Valid Accounts</em> (T1078), MITRE ATT&amp;CK v20.1, The MITRE
+Corporation: <a
+href="https://attack.mitre.org/techniques/T1078/">https://attack.mitre.org/techniques/T1078/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-L02.html">← S04-L02 — Raw search, data models and search cost</a><a href="S04-L04.html">S04-L04 — Adding context at search time →</a></nav></main></body></html>

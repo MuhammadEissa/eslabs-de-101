@@ -1,0 +1,8 @@
+item_id,applies_to,match_value,base_score,multiplier,in_use,note
+RS-01,detection,GMB-DET-061,20,,true,Workstation logon outside extended working hours
+RS-02,detection,GMB-DET-062,30,,true,Administrative tool started by a user outside IT
+RS-03,detection,GMB-DET-063,30,,true,Root scheduled task running from outside the software folders
+RS-04,detection,GMB-DET-064,40,,true,Large upload to a destination outside the allow-list
+RS-05,threshold,entity score in the week,80,,true,Raise one risk alert for an entity whose score is this value or more
+RS-06,multiplier,privileged account,,1.5,false,"Proposed, not adopted. Do not use it in the rule"
+RS-07,multiplier,host rated high or critical,,1.25,false,"Proposed, not adopted. Do not use it in the rule"

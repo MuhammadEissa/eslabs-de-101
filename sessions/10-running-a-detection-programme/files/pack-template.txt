@@ -1,0 +1,90 @@
+# DE 101 CAPSTONE: AL NOOR HEALTH DETECTION PACK
+# Fill in this form and paste it into the practical's answer box as one answer.
+# THE LIMIT: the box takes 20,000 characters, counting spaces and line ends. Text beyond that is lost, and you may
+# see no warning. Aim for 18,000. Each part has its own budget below; the budgets add up to 18,000.
+# Delete every line that starts with # before you count. After you paste, check that the last line is there.
+# Keep every heading and label. Replace each <...>. In the tables, separate the columns with " | ".
+# Notes are enough: short phrases, no repeated text. All times are UTC.
+# A value longer than 60 characters: write its first 20 characters, "...", and the event_id where it stands in full.
+AL NOOR HEALTH DETECTION PACK
+Author: <name> | Date: <YYYY-MM-DD>
+# ---------------------------------------------------------------- PART 1: about 2,150 characters
+PART 1 BACKLOG
+# Your eight highest rows, highest first, about 230 characters a row. Include behaviours that you cannot detect today.
+# source = report paragraphs. existing = a detection near it in the asset profile, and what it misses, or none.
+# R I D E = relevance, impact, data, effort, each 1 to 3. score = 2R + 2I + D + E. P1 15 to 18, P2 11 to 14, P3 6 to 10.
+# reasons: one short reason for each of the four values. For R, I and D name a report paragraph, an asset group or a
+# log source. For E name the work, for example one filter, a count, a join, exclusions.
+rank | behaviour | scope | source | technique | existing | R I D E | score band | reasons
+1 | <...>
+Left out, and why: <other behaviours, and indicators>
+First three: <why they are first, in one or two sentences>
+# ---------------------------------------------------------------- PART 2: about 1,250 characters
+PART 2 DATA AUDIT
+# Findings only: the four that matter most for the behaviours in the reports. At most one may be a source that is complete.
+finding | log source | recorded | covered of in scope | effect on which behaviour | action
+1 | <...>
+CHANGE REQUEST
+What and where: <event or feed, and the systems>
+Setting and owner: <...>
+Volume or cost: <or how you will find it out>
+Risk and undo: <...>
+How we confirm it: <...>
+Still not visible: <...>
+# ---------------------------------------------------------------- PART 3: about 11,000 characters
+PART 3 FIVE DETECTIONS
+Why these five: <one or two sentences>
+SPL and Sigma: <not run and not converted, or say which ones you ran>
+# Five records and one ADS document of about 1,400. A record of 1,900 to 2,100 characters is normal. If Part 3 runs to
+# about 12,000, that is fine: the 2,000 characters between the target and the limit are there for it.
+# At least one of the five combines more than one event or more than one file.
+DETECTION 1: <the behaviour's name, as in Part 1>
+Requirement: <what must be detected, on which systems or accounts, and what one alert is>
+Technique: <ATT&CK id>
+Data: <file, and the log source in Al Noor's inventory>
+SPL:
+<at most 14 lines>
+Sigma:
+<from sigma-template.txt, at most 50 lines>
+Constants: <each number, list and path in the logic, with its reason>
+Blind spot: <an action or a system that this logic would not raise>
+False positive: <a kind of legitimate activity that meets every condition>
+Near miss: <activity close to the behaviour, and whether it was raised>
+Raised: <how you ran it, the number of alerts before tuning, and the first event_id of each alert or group. Write this before you open the activity record>
+Judged: <each alert or group: of concern, not of concern or unsettled, with the record_id or other evidence, or what you would check>
+Tuning: <of concern / all alerts, before and after, and the change. If none: why not>
+# Repeat for DETECTION 2 to DETECTION 5. Then one full ADS document, for the one of the five that you choose.
+# ads-template.txt says what each section needs. Refer to the record above for anything it already says in full.
+ADS FOR DETECTION <n>
+Goal: <...>
+Categorization: <...>
+Strategy Abstract: <...>
+Technical Context: <...>
+Blind Spots and Assumptions: <at least two blind spots>
+False Positives: <...>
+Validation: <counts only>
+Priority: <...>
+Response: <at least three steps>
+# ---------------------------------------------------------------- PART 4: about 700 characters
+PART 4 TUNING RECORD
+# One of the five, in full.
+Detection: <...>
+Before and after: <of concern / all alerts = precision, twice>
+Conditions: <field, operator, value for each change, and what still alerts>
+Reason: <alerts removed, and who approved the activity>
+Blind spot opened: <...>
+Review: <date and owner>
+Must survive: <first event_id of each alert of concern>
+Rejected exclusion: <an easy one, and what it would lose or hide>
+# ---------------------------------------------------------------- PART 5: about 1,000 characters
+PART 5 COVERAGE MAP
+# One line for each backlog row, built or not. data = systems or accounts that send what the logic needs, of those in scope.
+# level: 0 none, 1 rule exists, 2 tested, 3 validated (tested on production systems across the scope, with the source
+# health-checked and the alerts handled with a written response).
+behaviour | technique | data | last test | level | why not higher | next step
+<...>
+# ---------------------------------------------------------------- PART 6: about 1,900 characters
+PART 6 LEADERSHIP REPORT
+# From leadership-page-template.txt: at most 350 words.
+<...>
+END OF PACK

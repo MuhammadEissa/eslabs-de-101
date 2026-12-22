@@ -1,0 +1,633 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S07-L02 — Reading cloud audit logs: privilege, keys and logging | DE 101</title><meta name="description" content="Session 07: Network, Cloud and SaaS Detections"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/07-network-cloud-and-saas-detections/S07-L02-reading-cloud-audit-logs-privilege-keys-and-logging.md">View on GitHub</a></div></div><main><p class="ses">Session 07: Network, Cloud and SaaS Detections</p><h1>S07-L02 — Reading cloud audit logs: privilege, keys and logging</h1><h2 id="overview">Overview</h2>
+<p>In the cloud, an attacker does not need malware to take over. Valid
+keys and the right API calls are enough: create a second key that nobody
+knows about, attach a policy that grants everything, and switch off the
+log that would have recorded it. Every one of those steps is an ordinary
+management call that the organisation's own engineers make every week.
+This lesson teaches you to read the record of those calls, AWS
+CloudTrail first and then Azure's activity and sign-in logs, and to
+write detections that tell the engineers' calls from the attacker's.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S07-O2</strong> Read cloud audit logs (AWS CloudTrail,
+Azure activity and sign-in logs) and detect privilege changes, key
+creation and logging tampering</li>
+</ul>
+<h2 id="1-reading-a-cloudtrail-record">1. Reading a CloudTrail
+record</h2>
+<p>Session 03 introduced the <strong>cloud audit log</strong>: a cloud
+provider's record of calls to its management interface, such as AWS
+CloudTrail or the Azure activity log. CloudTrail records
+<strong>management events</strong> (the control plane: creating users,
+attaching policies, changing trails) by default, and data events
+(reading an object in a bucket, for example) only when they are selected
+and paid for. A <strong>trail</strong>, in AWS's words, "is a
+configuration that enables delivery of CloudTrail events to an S3
+bucket, with optional delivery to CloudWatch Logs and Amazon
+EventBridge"; it is what feeds a SIEM. An <strong>organisation
+trail</strong> does the same for every account in an AWS
+organisation.</p>
+<p>Every CloudTrail record has the same top-level fields. The ones a
+detection uses most are these, in AWS's own words from its record
+contents page:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>eventTime</code></td>
+<td>"The date and time the request was completed, in coordinated
+universal time (UTC)."</td>
+</tr>
+<tr class="even">
+<td><code>eventSource</code></td>
+<td>The service called, "typically a short form of the service name
+without spaces plus <code>.amazonaws.com</code>", such as
+<code>iam.amazonaws.com</code></td>
+</tr>
+<tr class="odd">
+<td><code>eventName</code></td>
+<td>"The requested action, which is one of the actions in the API for
+that service."</td>
+</tr>
+<tr class="even">
+<td><code>awsRegion</code></td>
+<td>"The AWS Region that the request was made to"</td>
+</tr>
+<tr class="odd">
+<td><code>sourceIPAddress</code></td>
+<td>"The IP address that the request was made from."</td>
+</tr>
+<tr class="even">
+<td><code>userAgent</code></td>
+<td>"The agent through which the request was made", for example a
+version of the AWS command line tool</td>
+</tr>
+<tr class="odd">
+<td><code>errorCode</code></td>
+<td>"The AWS service error if the request returns an error." AWS marks
+the field optional</td>
+</tr>
+<tr class="even">
+<td><code>requestParameters</code></td>
+<td>"The parameters, if any, that were sent with the request."</td>
+</tr>
+<tr class="odd">
+<td><code>readOnly</code></td>
+<td>Whether the operation only reads (<code>DescribeTrails</code>) or
+changes something (<code>DeleteTrail</code>)</td>
+</tr>
+<tr class="even">
+<td><code>userIdentity</code></td>
+<td>Who made the call (section 2)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Here is one record from this session's file
+<code>gmb-cloudtrail</code>, abridged. The course file flattens
+CloudTrail's nested record into columns joined with dots, so
+<code>userIdentity.arn</code> is the <code>arn</code> inside
+<code>userIdentity</code>. Each leaf keeps AWS's own name; the
+flattening, and the <code>event_id</code> and <code>timestamp_utc</code>
+columns, are the course's.</p>
+<pre class="json"><code>{&quot;event_id&quot;: &quot;GMB7-CT-000003&quot;, &quot;timestamp_utc&quot;: &quot;2026-12-14 00:05:56&quot;, &quot;eventVersion&quot;: &quot;1.11&quot;,
+ &quot;userIdentity.type&quot;: &quot;AssumedRole&quot;,
+ &quot;userIdentity.arn&quot;: &quot;arn:aws:sts::111122223333:assumed-role/gmb-sec-audit/posture-scan&quot;,
+ &quot;userIdentity.accessKeyId&quot;: &quot;ASIAU7SRZCUSPEXAMPLE&quot;,
+ &quot;userIdentity.sessionContext.sessionIssuer.type&quot;: &quot;Role&quot;,
+ &quot;userIdentity.sessionContext.sessionIssuer.arn&quot;: &quot;arn:aws:iam::111122223333:role/gmb-sec-audit&quot;,
+ &quot;eventName&quot;: &quot;GetTrailStatus&quot;, &quot;eventSource&quot;: &quot;cloudtrail.amazonaws.com&quot;, &quot;awsRegion&quot;: &quot;me-central-1&quot;,
+ &quot;sourceIPAddress&quot;: &quot;198.51.100.122&quot;, &quot;requestParameters.name&quot;: &quot;gmb-legacy-trail&quot;, &quot;readOnly&quot;: true}</code></pre>
+<p>Read it as a sentence: the bank's security audit role, in a session
+named <code>posture-scan</code>, asked CloudTrail in the UAE Region for
+the status of the trail <code>gmb-legacy-trail</code>, and the call
+succeeded (there is no <code>errorCode</code>).</p>
+<h3 id="errors">Errors</h3>
+<p>A call that fails still produces a record. AWS's own example is an
+<code>UpdateTrail</code> on a trail name that does not exist, which
+records <code>"errorCode": "TrailNotFoundException"</code>. A call
+refused for lack of permission is also a call with an error code. AWS
+adds a caution: "Some AWS services provide the errorCode and
+errorMessage as top-level fields in the event. Other AWS services
+provide error information as part of responseElements." Before a rule
+treats an empty <code>errorCode</code> as success, check how the service
+you are watching reports its errors in your own records. This matters in
+two ways. Detections of a change usually want the successful calls only,
+because a refused change did not happen. And refused calls are worth
+watching on their own: an intruder exploring what a stolen key can do
+leaves a trail of them.</p>
+<h3 id="regions">Regions</h3>
+<p>IAM is a global service, and AWS states where its events go: "events
+created by Amazon CloudFront, AWS Identity and Access Management, and
+AWS STS are recorded in the Region in which they were created, the US
+East (N. Virginia) Region, us-east-1." To receive them in any other
+Region, AWS tells users to convert single-Region trails "into
+multi-Region trails". The bank's organisation trail,
+<code>gmb-org-trail</code>, is multi-Region, with its home Region in
+me-central-1 (Middle East, UAE). That is why its records show IAM calls
+in <code>us-east-1</code> and the trail's own calls in
+<code>me-central-1</code>. A trail limited to one Region outside
+us-east-1 would never see a key being created.</p>
+<p>At the bank, CloudTrail reaches the SIEM as Session 03's inventory
+recorded it: the organisation trail covers all five AWS accounts and all
+Regions, with management events read and write and no data events; it
+lands in the index <code>gmb_aws</code> within 6 to 14 minutes, about
+3.5 GB a day, and is kept for 365 days.</p>
+<p>CloudTrail also records console sign-ins. AWS's example sign-in
+record has <code>eventSource</code> <code>signin.amazonaws.com</code>,
+<code>eventName</code> <code>ConsoleLogin</code> and a response element
+<code>"ConsoleLogin": "Success"</code>. This session's file holds
+command-line calls only.</p>
+<h2 id="2-who-made-the-call-principals-keys-and-sessions">2. Who made
+the call: principals, keys and sessions</h2>
+<p>A <strong>principal</strong> is the identity that makes a call: an
+IAM user, a role session, or the account's root user. The
+<code>userIdentity</code> element names it. The fields to know, from
+AWS's <code>userIdentity</code> page:</p>
+<ul>
+<li><code>type</code>: for example <code>IAMUser</code>, or
+<code>AssumedRole</code> for someone (or something) using a role's
+temporary credentials.</li>
+<li><code>arn</code>: "The Amazon Resource Name (ARN) of the principal
+that made the call", such as
+<code>arn:aws:iam::111122223333:user/Alice</code> for a user, or
+<code>arn:aws:sts::111122223333:assumed-role/&lt;role&gt;/&lt;session&gt;</code>
+for a role session.</li>
+<li><code>userName</code>: "The user name of the IAM user". AWS's
+example of an assumed-role session has no top-level
+<code>userName</code>; the role's name is under
+<code>sessionContext.sessionIssuer</code>.</li>
+<li><code>sessionContext.sessionIssuer.arn</code>: for a role session,
+the ARN of the role that issued it. This is the field to use when a rule
+says "only this role may do that", because the session name in the
+principal's own ARN can change on every run.</li>
+<li><code>accessKeyId</code>: "The access key ID that was used to sign
+the request. If the request was made with temporary security
+credentials, this is the access key ID of the temporary
+credentials."</li>
+</ul>
+<p>An <strong>access key</strong> is the pair of an access key ID and a
+secret that lets a program call AWS as a user. A long-term key belongs
+to an IAM user; IAM's <code>UpdateAccessKey</code> "Changes the status
+of the specified access key from Active to Inactive, or vice versa", and
+<code>DeleteAccessKey</code> deletes it. A role session uses temporary
+credentials instead. That is why a long-term key is valuable to an
+attacker: nothing about it changes until someone deactivates or deletes
+it.</p>
+<h3 id="the-address-is-not-the-person">The address is not the
+person</h3>
+<p><code>sourceIPAddress</code> tells you where the call came from on
+the network, not who was at the keyboard. Many people share one address
+behind an office gateway. Staff working from home or on call use
+consumer broadband, where one provider's carrier-grade address
+translation can put many subscribers, the bank's staff among them,
+behind a single address. An attacker can rent a server in your own
+country or use your own provider's consumer service. "The address is
+local" is therefore not evidence of innocence, and "the address is
+unfamiliar" is not proof of guilt.</p>
+<p>Attribution in a cloud log rests on several fields read together:</p>
+<ul>
+<li><strong>The access key</strong>: which key signed the call, and
+whether that key has been seen before, from where and for what.</li>
+<li><strong>The principal</strong>: who the key belongs to, and whether
+this principal normally makes this kind of call.</li>
+<li><strong>The client</strong>: the <code>userAgent</code> string, for
+example the version of the command line tool. People keep their tools
+for months, so a principal whose client string changes from one version
+to another between two consecutive calls, or from a browser-based
+console session to a script, is worth a second look. A client string is
+easy to copy, so it supports a conclusion rather than making one.</li>
+<li><strong>The sequence</strong>: a principal that enumerates roles and
+buckets, reads its own permissions and then tries one privileged call
+after another until one works is behaving like someone who does not know
+the account.</li>
+</ul>
+<h2 id="3-three-behaviours-to-detect">3. Three behaviours to detect</h2>
+<h3 id="key-creation">Key creation</h3>
+<p><code>CreateAccessKey</code>, in AWS's words, "Creates a new AWS
+secret access key and corresponding AWS access key ID for the specified
+user." Its user name parameter is optional: "If you do not specify a
+user name, IAM determines the user name implicitly based on the AWS
+access key ID signing the request." So in a record, an empty
+<code>requestParameters.userName</code> means the caller created a key
+for themselves, and a filled one names the user who gets the key, which
+may be someone else.</p>
+<p>A key created for another user is a classic way to keep access:
+ATT&amp;CK lists it under T1098.001 Account Manipulation: Additional
+Cloud Credentials (Persistence, Privilege Escalation). Its detection
+strategy, DET0531, has an IaaS analytic, AN1470, whose Log Sources table
+names <code>AWS:CloudTrail</code> with the channel "CreateAccessKey,
+ImportKeyPair, CreateLoginProfile, CreateKeyPair", and a mutable element
+<code>IAMRoleBaseline</code>: "Expected services/accounts allowed to
+create keys." That baseline is the heart of the detection. Key creation
+is routine: people rotate their own keys, and automation creates keys
+for service users on a schedule. The detection has to know who is
+allowed to create keys for whom.</p>
+<h3 id="privilege-changes">Privilege changes</h3>
+<p>A <strong>privilege change</strong> is any call that widens what a
+principal may do. The IAM actions include <code>AttachUserPolicy</code>
+("Attaches the specified managed policy to the specified user"),
+<code>AttachRolePolicy</code>, <code>PutUserPolicy</code> and
+<code>PutRolePolicy</code> (each "Adds or updates an inline policy
+document" embedded in a user or role), <code>AddUserToGroup</code>,
+<code>CreatePolicyVersion</code> and
+<code>SetDefaultPolicyVersion</code> (a new version of a managed policy;
+the default version "affects all users, groups, and roles that the
+policy is attached to"), and <code>UpdateAssumeRolePolicy</code>
+("Updates the policy that grants an IAM entity permission to assume a
+role"). AWS's managed policy <code>AdministratorAccess</code>, ARN
+<code>arn:aws:iam::aws:policy/AdministratorAccess</code>, "Provides full
+access to AWS services and resources."</p>
+<p>ATT&amp;CK lists this as T1098.003 Account Manipulation: Additional
+Cloud Roles (Persistence, Privilege Escalation). Its strategy, DET0277,
+has an IaaS analytic, AN0771, with the channel "AttachUserPolicy,
+CreatePolicyVersion, PutRolePolicy" and mutable elements such as
+<code>RoleScope</code> and <code>UserContext</code>. Notice how many
+different calls can raise privilege: a detection that watches only one
+of them has a blind spot the size of the rest.</p>
+<h3 id="logging-tampering">Logging tampering</h3>
+<p>An attacker who has done the above wants it not to be seen next time.
+The CloudTrail actions that reduce logging are <code>StopLogging</code>,
+<code>DeleteTrail</code>, <code>UpdateTrail</code> (in AWS's words, it
+"Updates trail settings that control what events you are logging, and
+how to handle log files") and <code>PutEventSelectors</code> (which
+"Configures event selectors" for a trail, the settings that choose which
+events it records). AWS's reference for <code>StopLogging</code> says it
+"Suspends the recording of AWS API calls and log file delivery for the
+specified trail", and adds: "Under most circumstances, there is no need
+to use this action. You can update a trail without stopping it first."
+So a stopped trail has very few legitimate explanations.</p>
+<p>ATT&amp;CK lists this as T1685.002 Disable or Modify Tools: Disable
+or Modify Cloud Log, in the tactic Defense Impairment (the old id
+T1562.008 now redirects to it). Its strategy, DET0289, has analytic
+AN0801, which describes "unauthorized StopLogging, DeleteTrail, or
+UpdateSink operations", with the data component Cloud Service Disable
+(DC0090), log source <code>AWS:CloudTrail</code> and channel "Stop
+logging for an existing CloudTrail", and a mutable element
+<code>AdminRoles</code>: "Define which roles are authorized to stop or
+modify logging."</p>
+<p><strong>What still records when a trail stops.</strong> Be careful to
+claim only what AWS states. Stopping a trail stops that trail:
+"CloudTrail stops logging activity for that trail." Logs already
+delivered stay in the trail's Amazon S3 bucket, and the trail "can still
+receive events that occurred before logging was turned off." Separately,
+every account has CloudTrail <strong>event history</strong>, which AWS
+describes as "a viewable, searchable, downloadable, and immutable record
+of the past 90 days of management events in an AWS Region", and states:
+"The event history is separate from any trails or event data stores that
+you create for your account. Changes you make to your event data stores
+or trails do not affect the event history." Its limits are just as
+plain: a search covers one account and "only returns events from a
+single AWS Region". The pages read for this course do not say whether
+the <code>StopLogging</code> call itself appears in the trail it stops,
+so do not build a detection that depends on it without testing.</p>
+<p>The consequence for a SIEM is the important part. The bank's SIEM is
+fed by the trail. Once the trail stops, the SIEM receives nothing from
+it, so every CloudTrail detection goes quiet at the same moment, which
+looks exactly like a calm evening. A tampering detection therefore needs
+a partner: a data health check that alerts when the CloudTrail source
+stops arriving.</p>
+<h3 id="organisation-trails">Organisation trails</h3>
+<p>The bank's trail is an organisation trail. AWS states that "member
+accounts cannot remove or modify the organization trail. Only the
+management account or delegated administrator account can change or
+delete the trail for the organization." At the bank, the account in this
+session's file, 111122223333, is the log-archive account, registered as
+the organisation's CloudTrail delegated administrator; the
+organisation's management account is a separate account not shown in the
+file. At the bank, that narrows where a tampering call can succeed to
+two accounts, and it makes permissions in the log-archive account matter
+more than anywhere the file shows. Lesson S07-L05 returns to what a
+service control policy can do there.</p>
+<h2 id="4-over-broad-permissions-the-finding-behind-the-alert">4.
+Over-broad permissions: the finding behind the alert</h2>
+<p>A cloud detection that fires often teaches you less about the
+attacker than about your own permissions. Ask two questions of every
+true positive:</p>
+<ol type="1">
+<li><strong>Why was this call allowed?</strong> If a developer's user
+can create keys for service users, the attacker who steals that
+developer's key inherits the same power. If a service user that only
+needs to read logs can also stop the trail, a stolen service key can
+switch off the bank's eyes.</li>
+<li><strong>Who should be the only principal able to do it?</strong> At
+the bank, two such rules exist: only the key-rotation automation creates
+keys for other users, and only the platform pipeline changes trails. A
+detection encodes that rule as an exclusion for one exact role ARN, and
+alerts on everyone else.</li>
+</ol>
+<p>The detection is the safety net; the fix is the permission.
+<strong>Least privilege</strong> means giving each principal only the
+permissions its job needs. Every alert from a cloud detection like these
+should end with a note to the cloud team: which permission made the call
+possible, and whether it is needed. Lesson S07-L05 returns to controls
+the platform itself can enforce, which stop the call instead of
+reporting it.</p>
+<h2 id="5-azure-activity-and-sign-in-logs">5. Azure activity and sign-in
+logs</h2>
+<p>The Azure <strong>activity log</strong> is Azure's cloud audit log
+for management operations. Session 03 quoted Microsoft: it records
+management (control plane) operations, it "doesn't typically capture
+read operations", and "Azure retains activity log events for 90 days and
+then deletes them"; keeping them longer needs a diagnostic setting.
+Fields a detection uses, from Microsoft's activity log schema, include
+<code>caller</code> (who made the call), <code>operationName</code>,
+<code>status</code> (for example Started, Succeeded or Failed),
+<code>category</code> and <code>resourceId</code>.</p>
+<p>The operations behind this session's three behaviours have Azure
+counterparts:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Behaviour</th>
+<th>Azure operation (from Microsoft's permissions reference)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Privilege change</td>
+<td><code>Microsoft.Authorization/roleAssignments/write</code>, "Create
+a role assignment at the specified scope"; also
+<code>roleDefinitions/write</code></td>
+</tr>
+<tr class="even">
+<td>Logging tampering</td>
+<td><code>Microsoft.Insights/DiagnosticSettings/Write</code> and
+<code>Microsoft.Insights/DiagnosticSettings/Delete</code> (a diagnostic
+setting decides where activity and resource logs are sent)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Microsoft notes that these action strings are case-insensitive and
+capitalised inconsistently, so a detection should compare them after
+lowering, never as exact text. ATT&amp;CK's DET0289 also has an Identity
+Provider analytic (AN0802, log source <code>azure:policy</code>) and an
+Office Suite analytic (AN0803, log source <code>m365:unified</code>)
+beside the AWS one.</p>
+<p>The Microsoft Entra ID sign-in log (the <code>SigninLogs</code>
+table), Session 03's identity provider record of each attempt to sign
+in, has one row per attempt. Its columns include
+<code>UserPrincipalName</code>, <code>IPAddress</code>,
+<code>ResultType</code> ("0 indicates success; other values are
+failures"), <code>AppDisplayName</code>, <code>Location</code>,
+<code>ConditionalAccessStatus</code> and <code>ClientAppUsed</code>.
+Microsoft marks <code>MfaDetail</code> as deprecated, and the risk
+columns are filled only for Entra ID P2 customers. Session 06 covered
+the identity attacks these columns reveal (password spraying, impossible
+travel, token and consent abuse, MFA fatigue); this session uses them as
+context for cloud changes: who signed in, from where, just before a role
+assignment.</p>
+<p>Two cautions. First, names differ by where you read the log: in a Log
+Analytics workspace the activity log is the <code>AzureActivity</code>
+table, whose column names this course has not checked, so confirm them
+in your own workspace before writing a rule. Second, latency: the bank's
+SIEM receives the activity log 40 to 95 minutes and the sign-in log 31
+to 97 minutes after the event. A detection on either cannot respond
+faster than that.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice AWS's AdministratorAccess managed policy being attached to a
+user or a role by anyone other than the bank's platform pipeline, the
+only route for approved privilege changes. This is T1098.003 Account
+Manipulation: Additional Cloud Roles.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>CloudTrail management events in <code>gmb-cloudtrail</code> (the
+bank's <code>gmb_aws</code> in production). Fields:
+<code>eventName</code>, <code>eventSource</code>,
+<code>errorCode</code>, <code>userIdentity.arn</code>,
+<code>userIdentity.sessionContext.sessionIssuer.arn</code>,
+<code>requestParameters.userName</code>,
+<code>requestParameters.roleName</code>, <code>sourceIPAddress</code>,
+<code>userAgent</code>, and the policy ARN. In the course file the
+policy appears in a column named
+<code>requestParameters.policyArn</code>. AWS's AttachUserPolicy page
+names the request parameter <code>PolicyArn</code>, but none of AWS's
+example records read for this course shows how CloudTrail spells it
+inside <code>requestParameters</code>, so check one of your own records
+before relying on the name.</p>
+<h3 id="logic">Logic</h3>
+<p>The search keeps the two attach actions for the AdministratorAccess
+ARN, drops failed calls and the pipeline role, and ends with the fields
+an analyst needs.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:cloudtrail eventSource=&quot;iam.amazonaws.com&quot; eventName IN (&quot;AttachUserPolicy&quot;, &quot;AttachRolePolicy&quot;)
+    &quot;requestParameters.policyArn&quot;=&quot;arn:aws:iam::aws:policy/AdministratorAccess&quot;
+| eval issuer=coalesce(&#39;userIdentity.sessionContext.sessionIssuer.arn&#39;, &quot;&quot;), err=coalesce(errorCode, &quot;&quot;)
+| where err=&quot;&quot; AND issuer!=&quot;arn:aws:iam::111122223333:role/gmb-platform-pipeline&quot;
+| eval target=coalesce(&#39;requestParameters.userName&#39;, &#39;requestParameters.roleName&#39;)
+| eval severity=&quot;high&quot;, mitre_technique=&quot;T1098.003&quot;
+| table _time event_id eventName userIdentity.arn target sourceIPAddress userAgent severity mitre_technique</code></pre>
+<p>Field names containing dots are quoted with single quotes inside
+<code>eval</code> and <code>where</code>, as Splunk's <code>where</code>
+page requires for names with non-alphanumeric characters. How a field
+that is missing from a JSON record behaves in these comparisons is not
+documented on the pages this course read, which is why the search turns
+missing values into empty text with <code>coalesce</code> first.</p>
+<p>Applied to the course file (worked out from the CSV, not run in
+Splunk), the logic selects two rows over the three days: one attach to a
+developer's user and one to an application role, made by two different
+platform engineers from the office address. The simpler version, every
+attach of the AdministratorAccess ARN, gives four. The two it adds are
+the pipeline's own approved attach to the break-glass role, and one
+refused attempt (a call with an error code) by a developer to attach the
+policy to their own user.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<pre class="yaml"><code>title: AdministratorAccess attached outside the platform pipeline
+id: 9a4e7c13-2b68-4f05-a1d9-6e3b8c0f2d47
+status: experimental
+description: DE 101 S07 worked detection. AWS AdministratorAccess managed policy attached to a user or role, successfully, by any principal other than the platform pipeline role. Inline policies and custom broad policies are not covered.
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventSource: iam.amazonaws.com
+        eventName:
+            - AttachUserPolicy
+            - AttachRolePolicy
+        requestParameters.policyArn: &#39;arn:aws:iam::aws:policy/AdministratorAccess&#39;
+    failed:
+        errorCode|exists: true
+    pipeline:
+        userIdentity.sessionContext.sessionIssuer.arn: &#39;arn:aws:iam::111122223333:role/gmb-platform-pipeline&#39;
+    condition: selection and not failed and not pipeline
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1098.003
+level: high</code></pre>
+<p>The rule has not been converted. Whether a backend reads the dotted
+field names as nested JSON paths depends on the backend and its field
+mapping, which this course has not set up.</p>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>Only AdministratorAccess.</strong> It is AWS's broadest
+managed policy and has an exact ARN, so the rule is precise. The price
+is in the blind spots.</li>
+<li><strong>Two actions.</strong> ATT&amp;CK's AN0771 lists
+<code>AttachUserPolicy</code>; <code>AttachRolePolicy</code> is the
+course's addition, because a role with full access is as dangerous as a
+user.</li>
+<li><strong>The pipeline role ARN.</strong> At the bank, approved
+privilege changes go through the platform pipeline. The exclusion
+matches the issuer's exact ARN, not a name pattern, so a role called
+something similar is not excluded.</li>
+<li><strong>Successful calls only.</strong> A refused attach changed
+nothing. Refused attempts are a separate, lower-severity signal.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Inline policies</strong> (<code>PutUserPolicy</code>,
+<code>PutRolePolicy</code>) and <strong>custom policies</strong> with
+broad permissions.</li>
+<li><strong>Indirect routes</strong>: adding a user to a group that
+already has full access, a new version of a policy that is already
+attached, or changing a role's trust policy so that the attacker can use
+it.</li>
+<li><strong>A compromised pipeline</strong>, whose changes the rule
+excludes by design.</li>
+<li><strong>Missing records</strong>: a stopped trail, a single-Region
+trail, or the SIEM's 6 to 14 minutes of latency.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>An emergency change made by hand during an outage, outside the
+pipeline.</li>
+<li>Engineers building or testing in a development account, if the bank
+does not scope the detection by account.</li>
+<li>A break-glass procedure that is documented but bypasses the
+pipeline.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>In a CloudTrail record of an assumed-role session, which field tells
+you which role was used, and why is <code>userIdentity.userName</code>
+the wrong field for an exclusion such as "the deployment role may do
+this"?</li>
+</ol>
+<p>Answer: <code>userIdentity.sessionContext.sessionIssuer.arn</code>
+holds the ARN of the role that issued the session (its
+<code>userName</code> holds the role's name). AWS's example of an
+assumed-role session has no top-level <code>userName</code>, so an
+exclusion on it would match nothing, and the session name inside the
+principal's own ARN can change on every run.</p>
+<ol start="2" type="1">
+<li>A detection treats any <code>sourceIPAddress</code> outside the
+office egress addresses as suspicious and anything inside them as safe.
+Why is that a weak basis for attribution, and what would you read
+alongside it?</li>
+</ol>
+<p>Answer: An address identifies a point on a network, not a person:
+home broadband and carrier-grade address translation put many people
+behind one address, and an attacker can use a local provider or a stolen
+session from inside the office. Read the access key that signed the
+call, the principal, the client (<code>userAgent</code>), the time and
+the sequence of calls, and check with the person.</p>
+<ol start="3" type="1">
+<li>Microsoft states that Azure RBAC action strings are case-insensitive
+and capitalised inconsistently. How should a detection for deleted
+diagnostic settings compare <code>operationName</code>?</li>
+</ol>
+<p>Answer: Lower the value first and compare it with the lower-case
+form, for example
+<code>microsoft.insights/diagnosticsettings/delete</code>, so that every
+capitalisation matches. An exact, case-sensitive comparison with one
+spelling can silently miss events.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Access key</strong> — The pair of an access key ID and a
+secret that lets a program call AWS as an IAM user.</li>
+<li><strong>Activity log</strong> — Azure's cloud audit log of
+management operations on subscriptions and resources.</li>
+<li><strong>Cloud audit log</strong> — A cloud provider's record of
+calls to its management interface, such as AWS CloudTrail or the Azure
+activity log.</li>
+<li><strong>Event history</strong> — CloudTrail's record of the past 90
+days of management events in an account and Region, kept separately from
+any trail.</li>
+<li><strong>Least privilege</strong> — Giving each user, role or service
+only the permissions its job needs.</li>
+<li><strong>Management event</strong> — In CloudTrail, a record of a
+control plane operation, such as creating a user, attaching a policy or
+changing a trail.</li>
+<li><strong>Organisation trail</strong> — A CloudTrail trail created for
+a whole AWS organisation, logging the management account and every
+member account to one place.</li>
+<li><strong>Principal</strong> — The identity that makes a cloud API
+call, such as an IAM user, a role session or the root user.</li>
+<li><strong>Privilege change</strong> — A call that widens what a
+principal may do, such as attaching a policy, adding a user to a group
+or changing who may use a role.</li>
+<li><strong>Trail</strong> — A CloudTrail configuration that delivers
+events to an S3 bucket, and optionally to other destinations,
+continuously.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A CloudTrail record says who (<code>userIdentity</code>), did what
+(<code>eventSource</code>, <code>eventName</code>,
+<code>requestParameters</code>), where from
+(<code>sourceIPAddress</code>, <code>userAgent</code>), in which Region,
+and whether it worked (<code>errorCode</code>). IAM events are recorded
+in us-east-1, so only a multi-Region trail sees them from
+elsewhere.</li>
+<li>Key creation, privilege changes and logging tampering are all
+routine calls; the detection is in knowing exactly which principal is
+allowed to make each one, matched on the issuing role's ARN.</li>
+<li>A stopped trail silences every detection it feeds. Pair a tampering
+detection with a health check on the source, and know what AWS says
+still records: event history, per account and Region, for 90 days.</li>
+<li>Azure's activity log and Entra ID sign-in log carry the same
+behaviours under different names; compare Azure operation names without
+regard to case and allow for latency.</li>
+<li><strong>Practical takeaway:</strong> for every cloud detection,
+write down who is allowed to make the call, and treat every true
+positive as a question about why that permission existed.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>CloudTrail record contents for management, data, and network
+activity events</em>, AWS CloudTrail User Guide: <a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html">https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html</a></li>
+<li><em>CloudTrail userIdentity element</em>, AWS CloudTrail User Guide:
+<a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html">https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html</a></li>
+<li><em>CloudTrail concepts</em> (global service events, organization
+trails), AWS CloudTrail User Guide: <a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html">https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html</a></li>
+<li><em>Working with CloudTrail event history</em>, AWS CloudTrail User
+Guide: <a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html">https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html</a></li>
+<li><em>Turning off logging for a trail</em>, AWS CloudTrail User Guide:
+<a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-turning-off-logging.html">https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-turning-off-logging.html</a></li>
+<li><em>Creating a trail for an organization</em>, AWS CloudTrail User
+Guide: <a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html">https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html</a></li>
+<li><em>StopLogging</em>, AWS CloudTrail API Reference: <a
+href="https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html">https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html</a></li>
+<li><em>CreateAccessKey</em>, AWS IAM API Reference: <a
+href="https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateAccessKey.html">https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateAccessKey.html</a></li>
+<li><em>AttachUserPolicy</em>, AWS IAM API Reference: <a
+href="https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html">https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html</a></li>
+<li><em>Logging IAM and AWS STS API calls with AWS CloudTrail</em>, AWS
+IAM User Guide: <a
+href="https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html">https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html</a></li>
+<li><em>Azure Monitor activity log schema</em>, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/azure/azure-monitor/platform/activity-log-schema">https://learn.microsoft.com/en-us/azure/azure-monitor/platform/activity-log-schema</a></li>
+<li><em>SigninLogs table reference</em>, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs">https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs</a></li>
+<li><em>Detection Strategy for Additional Cloud Credentials in
+IaaS/IdP/SaaS</em> (DET0531), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0531/">https://attack.mitre.org/detectionstrategies/DET0531/</a></li>
+<li><em>Detection Strategy for Role Addition to Cloud Accounts</em>
+(DET0277), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0277/">https://attack.mitre.org/detectionstrategies/DET0277/</a></li>
+<li><em>Detection Strategy for Disable or Modify Cloud Log</em>
+(DET0289), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0289/">https://attack.mitre.org/detectionstrategies/DET0289/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S07-L01.html">← S07-L01 — Command and control and exfiltration in DNS and proxy logs</a><a href="S07-L03.html">S07-L03 — Misuse in SaaS and email platforms →</a></nav></main></body></html>

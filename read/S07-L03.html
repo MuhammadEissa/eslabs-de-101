@@ -1,0 +1,538 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S07-L03 — Misuse in SaaS and email platforms | DE 101</title><meta name="description" content="Session 07: Network, Cloud and SaaS Detections"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/07-network-cloud-and-saas-detections/S07-L03-misuse-in-saas-and-email-platforms.md">View on GitHub</a></div></div><main><p class="ses">Session 07: Network, Cloud and SaaS Detections</p><h1>S07-L03 — Misuse in SaaS and email platforms</h1><h2 id="overview">Overview</h2>
+<p>A great deal of what an attacker wants is no longer on a server the
+organisation runs. It is in mailboxes, document libraries and shared
+drives hosted by a software provider. There, an intruder with one
+person's password can quietly forward that person's mail, download a
+department's files, or share them with the world, all through features
+built for exactly those purposes. This lesson shows how to read the
+audit log such a platform keeps, using Microsoft 365 as the worked
+example, and how to detect the three misuses this objective names:
+mailbox rules, mass download and external sharing.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S07-O3</strong> Detect misuse in SaaS and email
+platforms: mailbox rules, mass download, external sharing</li>
+</ul>
+<h2 id="1-the-audit-log-is-the-only-record">1. The audit log is the only
+record</h2>
+<p><strong>SaaS</strong> (software as a service) is software the
+organisation uses but does not run: the provider runs the servers, and
+the customer gets an administration portal and, usually, an audit log.
+That log is the only record of what happened inside the service. There
+is no host to put an EDR agent on and no network segment to watch.</p>
+<p><strong>This session's lab data does not include SaaS
+events.</strong> Everything in this lesson is taught from Microsoft's
+documentation, and the worked detection at the end has not been run on
+any course file. The operation and field names below were read on
+Microsoft's own pages, as recorded in the course's sources.</p>
+<h3 id="the-microsoft-365-unified-audit-log">The Microsoft 365 unified
+audit log</h3>
+<p>Microsoft 365 records user and administrator activity from its
+services (Exchange Online mail, SharePoint Online and OneDrive document
+storage, and others) in one <strong>unified audit log</strong>. Each
+record has a set of common fields; Microsoft's Management Activity API
+schema names them, including:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Microsoft's description (abridged)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>CreationTime</code></td>
+<td>"The date and time in Coordinated Universal Time (UTC) when the
+audit log record was generated."</td>
+</tr>
+<tr class="even">
+<td><code>Operation</code></td>
+<td>"The name of the user or admin activity", such as
+<code>FileDownloaded</code> or <code>New-InboxRule</code></td>
+</tr>
+<tr class="odd">
+<td><code>Workload</code></td>
+<td>"The Office 365 service where the activity occurred."</td>
+</tr>
+<tr class="even">
+<td><code>UserId</code></td>
+<td>"The UPN (User Principal Name) of the user who performed the
+action"</td>
+</tr>
+<tr class="odd">
+<td><code>ClientIP</code></td>
+<td>"The IPv4 or IPv6 address of the device that was used when the
+activity was logged."</td>
+</tr>
+<tr class="even">
+<td><code>RecordType</code></td>
+<td>"The type of operation indicated by the record."</td>
+</tr>
+<tr class="odd">
+<td><code>ResultStatus</code></td>
+<td>Whether the action succeeded: Succeeded, PartiallySucceeded or
+Failed</td>
+</tr>
+<tr class="even">
+<td><code>ObjectId</code></td>
+<td>For SharePoint and OneDrive, "the full path name of the file or
+folder accessed by the user"</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same page adds cautions. <code>ClientIP</code> "might be the IP
+address for a trusted application (for example, Office on the web apps)
+calling into the service on behalf of a user", not the person's device.
+In SharePoint, a <code>UserId</code> of <code>app@sharepoint</code>
+means the "user" was an application acting with organisation-wide
+permissions. And two more details matter later. Exchange mailbox records
+carry the client's address in <code>ClientIPAddress</code>, not
+<code>ClientIP</code>. Exchange administrator records carry the
+arguments of the command that was run in a field called
+<code>Parameters</code>. Before a rule relies on any field, look at a
+few real records of that operation in your own tenant: the field may be
+missing, named differently in your SIEM's add-on, or hold its value in a
+form you did not expect.</p>
+<h3 id="who-collects-what">Who collects what</h3>
+<p>What you can detect depends on which workloads reach your SIEM. The
+two organisations in this course differ:</p>
+<ul>
+<li><strong>Gulf Meridian Bank</strong> collects the unified audit log
+for <strong>SharePoint Online and OneDrive only</strong>, into the index
+<code>gmb_m365</code>, with a delay of 20 to 45 minutes, kept for 180
+days. Exchange mailbox audit records (inbox rules, forwarding, mailbox
+access) and message trace are <strong>not</strong> collected. Request
+CR-2026-091 to add them was raised on 2026-10-14 and is not yet
+scheduled.</li>
+<li><strong>Al Noor Health</strong> collects the Microsoft 365 unified
+audit log.</li>
+</ul>
+<p>So at the bank, today, a detection for malicious inbox rules cannot
+be written in the SIEM at all. Lesson S07-L05 asks what the bank should
+do about that; this lesson teaches the detections themselves.</p>
+<h3 id="other-saas-platforms">Other SaaS platforms</h3>
+<p>The same three questions apply to any SaaS platform's audit log, and
+every platform answers them differently:</p>
+<ol type="1">
+<li><strong>Does it record the activity?</strong> Read the provider's
+own list of audited activities; do not assume that every action is
+logged, or logged by default.</li>
+<li><strong>How do you get it out?</strong> An API, an export, a
+connector; at what delay, and kept for how long by the provider.</li>
+<li><strong>What does it cost?</strong> Some providers record or keep
+more for higher licence tiers. Check your own subscription.</li>
+</ol>
+<h2 id="2-mailbox-rules">2. Mailbox rules</h2>
+<p>An <strong>inbox rule</strong> is a rule in a mailbox that acts on
+incoming messages automatically: forward them, move them, delete them,
+mark them as read. Users create them for good reasons. Attackers create
+them for two bad ones, each with its own ATT&amp;CK sub-technique:</p>
+<ul>
+<li><strong>To collect.</strong> T1114.003 Email Collection: Email
+Forwarding Rule (tactic Collection): "Adversaries may set up email
+forwarding rules to collect sensitive information." A rule that forwards
+or redirects every message, or every message mentioning payments, to an
+outside address gives the attacker a copy of the mailbox long after the
+password is changed.</li>
+<li><strong>To hide.</strong> T1564.008 Hide Artifacts: Email Hiding
+Rules (tactic Stealth): "Adversaries may use email rules to hide inbound
+emails in a compromised user's mailbox." A rule that moves replies from
+the bank's suppliers, or warnings from the security team, into an
+obscure folder keeps the real user from noticing a fraud in
+progress.</li>
+</ul>
+<h3 id="the-operations">The operations</h3>
+<p>Microsoft's audit log activities page lists these three Exchange
+operations for inbox rules, and which one you see depends on how the
+rule was made:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Operation</th>
+<th>Microsoft's description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>New-InboxRule</code></td>
+<td>"A mailbox owner or other user with access to the mailbox created an
+inbox rule in the Outlook web app."</td>
+</tr>
+<tr class="even">
+<td><code>Set-InboxRule</code></td>
+<td>"... modified an inbox rule using the Outlook web app."</td>
+</tr>
+<tr class="odd">
+<td><code>UpdateInboxRules</code></td>
+<td>"... created, modified, or removed an inbox rule by using the
+Outlook client."</td>
+</tr>
+</tbody>
+</table></div>
+<p>A detection that watches only one of these sees only one way of
+making a rule. ATT&amp;CK's detection strategies agree on where to look.
+DET0576 (for T1114.003) has an Office Suite analytic, AN1591, whose Log
+Sources table names <code>m365:unified</code> with the channel
+"New-InboxRule, Set-InboxRule", and message trace
+(<code>m365:messagetrace</code>) as a second source for messages that
+were in fact forwarded. DET0192 (for T1564.008) has an analytic, AN0551,
+with <code>m365:unified</code> "New-InboxRule or Set-InboxRule events
+recorded in Exchange Online", and a mutable element
+<code>SuspiciousKeywords</code>: "Keywords like 'phish', 'malware',
+'suspicious' used in inbox rules to hide emails."</p>
+<h3 id="what-makes-a-rule-suspicious">What makes a rule suspicious</h3>
+<p>Most rules are harmless. The ones worth an alert usually show one or
+more of these:</p>
+<ul>
+<li><strong>The action sends mail outside</strong>: forward, redirect or
+forward as attachment to an address outside the organisation's
+domains.</li>
+<li><strong>The action hides mail</strong>: delete, move to a folder the
+user rarely opens, or mark as read, especially combined with conditions
+on words such as "invoice", "payment", "transfer", "security" or
+"phish".</li>
+<li><strong>The rule's name is meaningless</strong>: a single character
+or a few dots, chosen so that it does not stand out in the user's rule
+list.</li>
+<li><strong>The context is wrong</strong>: created minutes after a
+sign-in from a new place or device, by a user who has never made a rule,
+or for a mailbox that receives payment instructions.</li>
+</ul>
+<p>Where those properties are recorded in the audit record (the rule's
+conditions, actions and target address) depends on the operation and how
+the rule was made. The schema says Exchange administrator records carry
+command arguments in <code>Parameters</code>; for rules made in the
+Outlook client, check real records in your tenant before writing a
+condition on them. The pages read for this course do not settle it.</p>
+<h3 id="context-that-helps">Context that helps</h3>
+<p>A rule on its own is ambiguous. Joined with a sign-in record it
+becomes much clearer. The Entra ID sign-in log gives
+<code>UserPrincipalName</code>, <code>IPAddress</code>,
+<code>Location</code>, <code>AppDisplayName</code> and
+<code>ClientAppUsed</code> for the sign-in that preceded the rule. A
+rule created from an address and country the user has never signed in
+from, within minutes of that sign-in, is a strong lead.</p>
+<h2 id="3-mass-download">3. Mass download</h2>
+<p><strong>Mass download</strong> is one account downloading far more
+files, in a short time, than it normally does. It is how collection
+looks in a document platform: a departing employee taking a team's work,
+or an intruder with a stolen session emptying a finance site before the
+account is locked.</p>
+<p>The operations, from Microsoft's activities page:</p>
+<ul>
+<li><code>FileDownloaded</code>: "User downloads a document from a
+site."</li>
+<li><code>FileSyncDownloadedFull</code>: "User downloaded a file to
+their computer from a SharePoint document library or OneDrive using
+OneDrive sync app (OneDrive.exe)."</li>
+</ul>
+<p>The second matters because a sync client is a quiet way to download
+everything: point it at a library and every file arrives on the laptop,
+as many sync records rather than browser downloads. A detection that
+counts only <code>FileDownloaded</code> misses it.</p>
+<p>ATT&amp;CK maps this to T1530 Data from Cloud Storage (Collection).
+Its strategy, DET0484, has an analytic (AN1329) with the source
+<code>m365:unified</code> and the channel "FileAccessed, FileDownloaded,
+ConsentGranted", and another (AN1330) pairing
+<code>AnonymousLinkCreated</code> with <code>FileDownloaded</code>. For
+SharePoint specifically there is T1213.002 Data from Information
+Repositories: Sharepoint, whose analytic AN1380 lists
+<code>FileAccessed</code>, <code>FileDownloaded</code> and
+<code>SearchQueried</code> with mutable elements <code>TimeWindow</code>
+and <code>DownloadThreshold</code>. Of those operation names, this
+course found <code>FileAccessed</code> ("User or system account accesses
+a file") and <code>FileDownloaded</code> on Microsoft's own activities
+page; <code>ConsentGranted</code> and <code>SearchQueried</code> were
+not found there, so read Microsoft's list before you use them.</p>
+<h3 id="count-against-the-person-not-against-everyone">Count against the
+person, not against everyone</h3>
+<p>How many downloads is "mass"? There is no right number for an
+organisation, because a records officer, a lawyer preparing a case and a
+branch teller download very different amounts. Three ways to set the
+line, in order of effort:</p>
+<ol type="1">
+<li><strong>One fixed threshold</strong> for everyone: simple, noisy for
+heavy users and blind for light ones.</li>
+<li><strong>A threshold per role or team</strong>, from a few weeks of
+history.</li>
+<li><strong>A per-user baseline</strong>: alert when a user downloads
+several times their own usual hourly maximum. Session 09 builds
+baselines like this properly.</li>
+</ol>
+<p>Whichever you choose, record the constant with its assumption and
+evidence, as Lesson S04-L05 taught. A threshold you have not measured is
+"assumed, not yet measured", and should be written as such.</p>
+<h2 id="4-external-sharing">4. External sharing</h2>
+<p>Document platforms let users share in several ways, and the audit log
+names each one differently. From Microsoft's activities page:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Operation</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AnonymousLinkCreated</code></td>
+<td>"User created an anonymous link to a resource. Anyone with this link
+can access the resource without having to be authenticated."</td>
+</tr>
+<tr class="even">
+<td><code>SharingInvitationCreated</code></td>
+<td>"User shared a resource in SharePoint or OneDrive with a user who
+isn't in your organization's directory."</td>
+</tr>
+<tr class="odd">
+<td><code>CompanyLinkCreated</code></td>
+<td>"User created a company-wide link to a resource. Company-wide links
+can only be used by members in your organization. They can't be used by
+guests."</td>
+</tr>
+<tr class="even">
+<td><code>SharingSet</code></td>
+<td>"User (member or guest) shared a file, folder, or site in SharePoint
+or OneDrive with a user in your organization's directory."</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read by risk, the order is roughly: an anonymous link (anyone who has
+it, no sign-in), then an invitation to someone outside the directory,
+then a company-wide link, then sharing with a named person inside. A
+detection for external sharing therefore starts from the first two, and
+narrows by <strong>what</strong> was shared: a sensitive site, a folder
+of customer data, a file whose name matches a payment or patient
+pattern. A lookup of sensitive sites and their owners, maintained by the
+collaboration team, turns a noisy detection into a precise one.</p>
+<p>Two combinations are stronger than either half:</p>
+<ul>
+<li><strong>A link, then downloads from a new place.</strong>
+ATT&amp;CK's AN1330 describes "Internal user account accesses shared
+links outside org followed by mass file download". An anonymous link
+followed by downloads from addresses never seen for that user is a lead
+whatever the volume.</li>
+<li><strong>Sharing in a burst.</strong> One user sending dozens of
+external invitations in an hour is not ordinary collaboration.</li>
+</ul>
+<p>Exfiltration through the platform itself is ATT&amp;CK's T1567
+Exfiltration Over Web Service; its detection strategy, DET0548, includes
+a SaaS analytic for unusual upload activity in
+<code>m365:unified</code>.</p>
+<h2 id="5-making-saas-detections-work">5. Making SaaS detections
+work</h2>
+<p>Four practical limits decide whether these detections fire in
+time.</p>
+<ul>
+<li><strong>Latency.</strong> At the bank the unified audit log arrives
+20 to 45 minutes after the activity. A forwarding rule may already have
+sent a morning's mail by the time an alert fires. Plan the response
+around that delay.</li>
+<li><strong>Coverage.</strong> Check which workloads arrive. The bank
+has SharePoint and OneDrive; a mailbox rule there is invisible to the
+SIEM.</li>
+<li><strong>Identity.</strong> <code>UserId</code> is the account, not
+the person, and in SharePoint it can be <code>app@sharepoint</code>, an
+application acting for a user. <code>ClientIP</code> may be the address
+of a Microsoft application acting for the user, not the user's
+device.</li>
+<li><strong>Ownership.</strong> The collaboration team owns the platform
+and its settings, and often has the fastest response: removing a rule,
+revoking a link, signing a user out. Write the runbook with them.</li>
+</ul>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice one account downloading an unusually large number of files
+from SharePoint or OneDrive within one hour, by browser or by the sync
+client. This is T1530 Data from Cloud Storage (Collection).</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>The Microsoft 365 unified audit log, SharePoint and OneDrive
+workloads, as the bank collects it in <code>gmb_m365</code>. Fields
+used: <code>Operation</code>, <code>UserId</code>,
+<code>ClientIP</code>, <code>Workload</code>, <code>CreationTime</code>
+(taken as the event time), all among the fields the bank's inventory
+lists as used. <strong>No SaaS events are in this session's files, so
+this logic has not been run on any data, and it selects nothing on the
+course dataset because there is nothing to select.</strong> That is a
+reason to test it, not a reason to trust it: Session 08 covers testing a
+detection with simulated activity.</p>
+<h3 id="logic">Logic</h3>
+<p>The search keeps the two download operations, groups them into hours
+per account, and keeps accounts above the threshold, with the number of
+distinct source addresses as context.</p>
+<pre class="spl"><code>index=gmb_m365 Operation IN (&quot;FileDownloaded&quot;, &quot;FileSyncDownloadedFull&quot;)
+| eval account=lower(UserId)
+| bin _time span=1h
+| stats count as downloads dc(ClientIP) as addresses values(Workload) as workloads values(Operation) as operations by _time account
+| where downloads&gt;=300
+| eval severity=if(addresses&gt;1, &quot;high&quot;, &quot;medium&quot;), mitre_technique=&quot;T1530&quot;
+| table _time account downloads addresses workloads operations severity mitre_technique</code></pre>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>A base rule selects the downloads; a correlation rule counts them per
+account per hour. The <code>logsource</code> values are the course's own
+choice, not checked against Sigma's taxonomy, and neither rule has been
+converted.</p>
+<pre class="yaml"><code>title: SharePoint or OneDrive file download
+id: 2c7b9e04-6d1a-4f83-b5e2-8a9d0c3f1e76
+name: de101_s07_m365_download
+status: experimental
+description: DE 101 S07 worked detection, base rule. Browser and sync-client downloads.
+logsource:
+    product: m365
+    service: audit
+detection:
+    selection:
+        Operation:
+            - FileDownloaded
+            - FileSyncDownloadedFull
+    condition: selection
+level: informational
+---
+title: Mass download by one account in one hour
+id: 7e1d3a58-0b94-4c26-9f7a-4b2e6d8c1a03
+status: experimental
+description: DE 101 S07 worked detection. 300 or more downloads by one account in one hour. The threshold is assumed, not measured. Grouped by UserId as recorded; the SPL lowers UserId first, so one known difference is an account whose UserId appears in more than one letter case.
+correlation:
+    type: event_count
+    rules:
+        - de101_s07_m365_download
+    group-by:
+        - UserId
+    timespan: 1h
+    condition:
+        gte: 300
+tags:
+    - attack.collection
+    - attack.t1530
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>300 downloads.</strong> Assumed, not yet measured. It is a
+placeholder for the bank to replace with the measured hourly maximum of
+its heaviest ordinary users, which nobody has yet computed. Until then
+the record says so, with a review date.</li>
+<li><strong>One hour, fixed buckets.</strong> Matches the bank's
+15-minute collection interval with room for its 20 to 45 minutes of
+delay. A burst across a bucket edge is split, as Lesson S04-L01
+showed.</li>
+<li><strong>Two operations.</strong> Browser downloads and the sync
+client; counting only one leaves the other open.</li>
+<li><strong>Severity by addresses.</strong> Downloads from more than one
+address in the same hour for one account are harder to explain
+innocently.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Slow collection</strong>: a few dozen files an hour for a
+week never reaches 300 in one hour.</li>
+<li><strong>Activity recorded under an application's identity</strong>,
+such as <code>app@sharepoint</code>, instead of the user's.</li>
+<li><strong>Workloads not collected</strong>, such as Exchange at the
+bank: attachments taken from mail are not seen.</li>
+<li><strong>Reads and previews</strong>, if the platform records them
+under operations this rule does not count.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A new laptop's first sync of a user's libraries.</li>
+<li>A migration, a legal hold export or a records officer's routine
+archive work.</li>
+<li>Staff preparing for an audit or a regulator's request.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>Why can Gulf Meridian Bank's SIEM not detect a malicious inbox rule
+today, even though it collects the Microsoft 365 unified audit log?</li>
+</ol>
+<p>Answer: The bank collects only the SharePoint Online and OneDrive
+workloads. Exchange mailbox audit records, which include inbox rules,
+forwarding and mailbox access, and message trace are not collected; the
+request to add them (CR-2026-091) is not yet scheduled.</p>
+<ol start="2" type="1">
+<li>Why is a per-user baseline usually better than one fixed threshold
+for everyone in a mass download detection?</li>
+</ol>
+<p>Answer: Download volumes vary enormously by role, so one fixed number
+is noisy for heavy users and blind for light ones. Comparing each
+account with its own normal maximum catches a large change for that
+person, at the cost of storing and maintaining the history.</p>
+<ol start="3" type="1">
+<li>A malicious inbox rule can serve two different ATT&amp;CK
+sub-techniques. Which are they, and what in the rule tells them
+apart?</li>
+</ol>
+<p>Answer: T1114.003 Email Forwarding Rule (Collection), when the rule
+forwards or redirects messages to an outside address, and T1564.008
+Email Hiding Rules (Stealth), when it deletes, moves or marks messages
+as read so that the user does not see them. The rule's action decides
+which; one rule can do both.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>External sharing</strong> — Making a file, folder or site
+available to people outside the organisation's directory, by an
+invitation or a link that does not require sign-in.</li>
+<li><strong>Inbox rule</strong> — A rule in a mailbox that acts
+automatically on incoming messages, for example by forwarding, moving,
+deleting or marking them as read.</li>
+<li><strong>Mass download</strong> — One account downloading far more
+files in a short period than it normally does.</li>
+<li><strong>SaaS (software as a service)</strong> — Software an
+organisation uses but does not run; the provider runs it and offers an
+administration portal and usually an audit log.</li>
+<li><strong>Unified audit log</strong> — Microsoft 365's single audit
+log of user and administrator activity across its services, such as
+Exchange Online, SharePoint Online and OneDrive.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>In a SaaS platform the provider's audit log is the only record;
+check what it records, how you collect it, with what delay, and at what
+licence tier.</li>
+<li>Mailbox rules serve collection (forwarding) and stealth (hiding);
+watch every operation that creates or changes them, including the
+Outlook client's, and judge a rule by its action, its conditions and its
+context.</li>
+<li>Mass download needs every download path, including the sync client,
+and a threshold measured per user or role rather than guessed.</li>
+<li>External sharing runs from anonymous links and outside invitations
+(highest risk) to internal shares; narrow by what was shared, and
+combine sharing with downloads from new places.</li>
+<li><strong>Practical takeaway:</strong> before writing a SaaS
+detection, confirm the workload reaches your SIEM, read real records of
+the operation, and write down the delay the response must live
+with.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Audit log activities</em>, Microsoft Purview, Microsoft Learn
+(updated 2026): <a
+href="https://learn.microsoft.com/en-us/purview/audit-log-activities">https://learn.microsoft.com/en-us/purview/audit-log-activities</a></li>
+<li><em>Office 365 Management Activity API schema</em>, Microsoft Learn:
+<a
+href="https://learn.microsoft.com/en-us/office/office-365-management-api/office-365-management-activity-api-schema">https://learn.microsoft.com/en-us/office/office-365-management-api/office-365-management-activity-api-schema</a></li>
+<li><em>SigninLogs table reference</em>, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs">https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs</a></li>
+<li><em>Email Collection: Email Forwarding Rule</em> (T1114.003), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1114/003/">https://attack.mitre.org/techniques/T1114/003/</a></li>
+<li><em>Email Forwarding Rule Abuse Detection Across Platforms</em>
+(DET0576), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0576/">https://attack.mitre.org/detectionstrategies/DET0576/</a></li>
+<li><em>Hide Artifacts: Email Hiding Rules</em> (T1564.008), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1564/008/">https://attack.mitre.org/techniques/T1564/008/</a></li>
+<li><em>Detection Strategy for Email Hiding Rules</em> (DET0192), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0192/">https://attack.mitre.org/detectionstrategies/DET0192/</a></li>
+<li><em>Data from Cloud Storage</em> (T1530), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1530/">https://attack.mitre.org/techniques/T1530/</a></li>
+<li><em>Multi-Platform Cloud Storage Exfiltration Behavior Chain</em>
+(DET0484), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0484/">https://attack.mitre.org/detectionstrategies/DET0484/</a></li>
+<li><em>Data from Information Repositories: Sharepoint</em> (T1213.002),
+MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1213/002/">https://attack.mitre.org/techniques/T1213/002/</a></li>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S07-L02.html">← S07-L02 — Reading cloud audit logs: privilege, keys and logging</a><a href="S07-L04.html">S07-L04 — The scale problem: volume, sampling and summaries →</a></nav></main></body></html>

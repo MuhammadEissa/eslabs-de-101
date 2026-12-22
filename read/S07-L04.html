@@ -1,0 +1,533 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S07-L04 — The scale problem: volume, sampling and summaries | DE 101</title><meta name="description" content="Session 07: Network, Cloud and SaaS Detections"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/07-network-cloud-and-saas-detections/S07-L04-the-scale-problem-volume-sampling-and-summaries.md">View on GitHub</a></div></div><main><p class="ses">Session 07: Network, Cloud and SaaS Detections</p><h1>S07-L04 — The scale problem: volume, sampling and summaries</h1><h2 id="overview">Overview</h2>
+<p>The sources with the most to say about command and control and
+exfiltration are also the biggest. A web proxy or a firewall can produce
+more data in a day than every Windows server put together, and the
+detections that need it most (rarity, beaconing, first-seen) are the
+ones that read the most of it. This lesson is about making those
+detections affordable without making them blind: what volume costs, why
+sampling is the wrong answer for most detections, and how summaries let
+a detection read a small, purpose-built dataset instead of the raw
+stream.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S07-O4</strong> Handle the scale problem: high-volume
+sources, sampling, summary indexing</li>
+</ul>
+<h2 id="1-why-volume-is-a-detection-problem">1. Why volume is a
+detection problem</h2>
+<p>A <strong>high-volume source</strong> is a log source whose daily
+volume dominates the SIEM's licence, storage or search load. At Gulf
+Meridian Bank, Session 03's inventory gives the figures. They are the
+bank's own, invented for this course, not typical values for any
+industry:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Daily volume</th>
+<th>Kept for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows Security, member servers</td>
+<td>96.0 GB</td>
+<td>180 days</td>
+</tr>
+<tr class="even">
+<td>Web proxy</td>
+<td>74.0 GB</td>
+<td>30 days</td>
+</tr>
+<tr class="odd">
+<td>Sysmon, workstations</td>
+<td>61.0 GB</td>
+<td>90 days</td>
+</tr>
+<tr class="even">
+<td>Internet edge firewalls</td>
+<td>60.0 GB</td>
+<td>90 days</td>
+</tr>
+<tr class="odd">
+<td>AWS CloudTrail</td>
+<td>3.5 GB</td>
+<td>365 days</td>
+</tr>
+<tr class="even">
+<td>Whole SIEM (30-day average)</td>
+<td>420 GB, against a 450 GB licence</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>DNS query logs are not collected at all. Session 03's lab estimated
+query logging on the four internal DNS servers at about 15.2 GB a day
+(assuming the other three servers are as busy as the one that was
+measured), and the bank's rule requires the SOC lead's approval and a
+saving elsewhere for any change above 10 GB a day.</p>
+<p>Volume costs in four ways, and a detection engineer feels each of
+them:</p>
+<ol type="1">
+<li><strong>Licence.</strong> The bank's SIEM licence is measured in
+data indexed per day; at the bank, the remaining headroom is 30 GB a
+day.</li>
+<li><strong>Storage.</strong> Volume multiplied by retention. The
+proxy's 30 days is short because the proxy is large.</li>
+<li><strong>Search.</strong> Every scheduled run reads data. Lesson
+S04-L02 defined <strong>search cost</strong> as the work a search makes
+the platform do (events read, processing and memory), multiplied by how
+often it runs.</li>
+<li><strong>People.</strong> A noisy detection over a big source
+produces many alerts; the analysts' time is a cost too.</li>
+</ol>
+<p>Retention is the cost that limits detection design most directly. A
+first-seen detection that asks "has any host contacted this destination
+in the last 90 days?" cannot run on the bank's raw proxy log, which only
+reaches back 30.</p>
+<p>The course's own files hide all of this. The session's proxy file is
+a sample of 2,450 rows for one day: 30 workstations and the two servers
+that use the proxy, with each person's browsing cut to a few dozen
+requests. A detection that runs in a blink on it may be unaffordable on
+the 74 GB a day it stands for.</p>
+<h2 id="2-search-cost-at-volume">2. Search cost at volume</h2>
+<p>The arithmetic from Lesson S04-L02 applies with full force. Take a
+beaconing detection that needs a day of history to see a regular
+pattern, and suppose it is scheduled every hour over the previous 24
+hours. Each proxy event is then read 24 times: once by every run whose
+range includes it. On a 74 GB-a-day source that is the equivalent of
+reading about 1,776 GB of proxy data a day for one detection, before any
+other search touches the proxy.</p>
+<p>There are three honest ways to reduce that:</p>
+<ul>
+<li><strong>Match the range to the schedule.</strong> Run once a day
+over the previous day: each event is read once, but the detection now
+alerts up to a day late.</li>
+<li><strong>Shrink what each run reads.</strong> Filter early, on
+indexed fields, so that the search reads only the events the logic needs
+(Lesson S04-L02).</li>
+<li><strong>Read a summary instead.</strong> Do the expensive part once,
+as the data arrives, and let the detection read the small result.
+Sections 4 and 5 cover this.</li>
+</ul>
+<p>One dishonest way is to make the detection look cheaper by quietly
+narrowing it: dropping the rarity check, shortening the history, or
+excluding the busiest destinations. Each of those is a blind spot, and
+if it is chosen for cost it must be written down as a cost decision.</p>
+<h2 id="3-collect-less-and-know-what-you-lose">3. Collect less, and know
+what you lose</h2>
+<p>The cheapest event is the one that is never sent. Most platforms let
+you filter before data reaches the SIEM. Session 03 quoted Sysmon's own
+documentation on this: "You can filter the output on the host reducing
+the data to collect." Proxies, firewalls and DNS servers have their own
+logging settings, all product-specific.</p>
+<p>Collecting less is legitimate when you can say what nobody needs. It
+is dangerous when it is decided by volume alone, because the noisiest
+events are often the ordinary ones that a detection compares against.
+Three rules keep it honest:</p>
+<ol type="1">
+<li><strong>Name the detections and investigations that use each event
+type</strong> before removing it.</li>
+<li><strong>Record every filter as a blind spot</strong> of every
+detection that reads the source, with its date and owner.</li>
+<li><strong>Prefer reducing fields to reducing events</strong> where the
+platform allows it: a beacon detection needs every connection's time,
+host and destination, not every header.</li>
+</ol>
+<p>Some data is better kept outside the SIEM entirely, where it is cheap
+to store and can be searched when needed. The bank's test DNS server is
+an example: its local query log exists, but no SIEM detection runs on
+it. Lesson S07-L05 is about that decision.</p>
+<h2 id="4-sampling">4. Sampling</h2>
+<p><strong>Sampling</strong> means processing only a fraction of the
+events. Splunk's event sampling is the clearest example to learn from,
+because its documentation is explicit about what it does. "By default, a
+Splunk search retrieves all events." With sampling turned on, "The
+sampling ratio is the likelihood of any event being included in the
+sample result set", and "The selection of each event is independent of
+the selection of all another events" [sic]. With a ratio of 100, each
+event has a 1 in 100 chance of being included.</p>
+<p>Splunk also says what sampling is for: a quick search to check the
+right events come back, getting to know a large dataset, testing a
+search's parts. And it says where sampling goes wrong: "Typically,
+searches that use the transaction , stats , or streamstats commands are
+not good candidates for sampling." Counts and sums must be scaled up by
+the ratio to approximate the true value, and "distinct_count earliest
+latest max min" are among the statistics that are "difficult to
+interpret". The page also notes that sampling "remains in effect when
+you save a search as a report or dashboard panel", so a sampled
+exploratory search can be saved into production by accident.</p>
+<p>For detection, that is close to a verdict. Look at what this
+session's detections count:</p>
+<ul>
+<li><strong>Rarity</strong> is a distinct count of hosts per
+destination. A sample makes rare destinations rarer and makes a
+destination that two hosts used look as if only one did, or none.</li>
+<li><strong>Beaconing</strong> needs every connection of a pair to
+measure the gaps. A sample of 1 in 100 leaves a pair that connected 96
+times in a day with about one connection on average: no gaps to
+measure.</li>
+<li><strong>Thresholds</strong> on counts move by the sampling ratio,
+and the sample's own randomness makes a pair near the threshold flip
+between runs.</li>
+</ul>
+<p>Use sampling to explore a high-volume source, to test whether a
+search's parts work, or to estimate how many events a full search would
+read. Do not use it in a detection whose job is to find something rare.
+If a platform samples at collection time (keeping only one event in N
+before the SIEM sees anything), the same consequences apply to every
+detection on that source, and the sampling ratio belongs in each one's
+blind spots.</p>
+<h2 id="5-summarise-summary-indexing-and-data-model-acceleration">5.
+Summarise: summary indexing and data model acceleration</h2>
+<p>A <strong>summary</strong> is a smaller dataset, built in the
+background from a large one, that keeps exactly the numbers a later
+search needs. Splunk describes three summary-based methods: report
+acceleration, data model acceleration (Lesson S04-L02), and
+<strong>summary indexing</strong>, which "Populates a summary index
+using a scheduled search that you define."</p>
+<h3 id="summary-indexing">Summary indexing</h3>
+<p>Splunk's description is the design in one sentence: "you design a
+scheduled search that runs in the background, extracting a precise set
+of statistical information from a large and varied dataset." The results
+of each run go into a <strong>summary index</strong>, and later searches
+read that instead. Its benefit is the one this lesson needs: "Summary
+indexing allows the cost of a computationally expensive report to be
+distributed over time." A search that reads one hour of proxy events
+every hour reads each event once; a detection over a day of summaries
+then reads 24 small results instead of a day of raw events.</p>
+<p>The facts to know before building one, all from Splunk's 10.9
+documentation:</p>
+<ul>
+<li><strong>Two ways to write it.</strong> Searches that populate a
+summary events index use "special transforming commands such as sistats
+, sichart , and sitimechart", or a search can "forego the si* commands
+in favor of collect and addinfo". The <code>collect</code> command "Adds
+the results of a search to a summary index that you specify. You must
+create the summary index before you invoke the collect command." Splunk
+marks <code>collect</code> as a risky command that triggers its SPL
+safeguards, so expect a review step.</li>
+<li><strong>Licence.</strong> "If your Splunk Enterprise deployment uses
+ingest pricing, summary indexing is not counted against your license".
+The summary's events have the source type <code>stash</code>; changing
+it with <code>collect</code> to anything else "counts against your
+license, as if you indexed the data again."</li>
+<li><strong>Its own retention.</strong> Splunk notes a summary index can
+keep data "in an index with different data retention policies than your
+other indexes". That is how a 90-day first-seen baseline becomes
+possible on a source kept for 30 days: keep the daily list of
+destinations for longer than the raw events.</li>
+<li><strong>Gaps.</strong> A summary has no data from before it was
+started, gaps appear during outages, and "Splunk software won't run a
+scheduled search again when a preceding search is still running", so a
+summary search that takes longer than its interval leaves holes. Splunk
+Enterprise has a backfill script, <code>fill_summary_index.py</code>, to
+fill them.</li>
+</ul>
+<h3 id="what-a-summary-keeps-and-what-it-loses">What a summary keeps,
+and what it loses</h3>
+<p>A summary keeps only what you chose to compute. That is its strength
+and its blind spot. For this session's detections:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Detection</th>
+<th>What the summary could keep, per hour or day</th>
+<th>What it loses</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rare destinations</td>
+<td>Per destination: number of distinct hosts, and the list of
+hosts</td>
+<td>Individual requests, paths, users</td>
+</tr>
+<tr class="even">
+<td>Large uploads</td>
+<td>Per host and destination: total and largest
+<code>bytes_out</code></td>
+<td>Which request, and when exactly</td>
+</tr>
+<tr class="odd">
+<td>Beaconing</td>
+<td>Per host and destination: connection count per hour</td>
+<td>The gaps between connections</td>
+</tr>
+</tbody>
+</table></div>
+<p>The last row is the hard one. A beacon detection that measures the
+gap range needs every connection's time, and an hourly count throws the
+times away. One answer is to compute the gap statistics inside the
+summary search itself and store them per pair per hour (count, smallest
+and largest gap, first and last time). Another is to change the measure
+to one the summary supports: <strong>hourly presence</strong>, the share
+of hours (or days) in which a pair appears at all. An implant that
+checks in every 10 to 50 minutes appears in almost every hour of the day
+however wide its jitter, which a range-of-gaps rule would miss; a
+person's browsing does not. Hourly presence has blind spots of its own
+(an implant that sleeps for hours, or only works at night), and that is
+the point: changing the measure changes the blind spots, and both must
+be written down.</p>
+<h3 id="data-model-acceleration">Data model acceleration</h3>
+<p>The other summary method a detection engineer meets is data model
+acceleration, from Lesson S04-L02: Splunk builds <code>.tsidx</code>
+summary files for a data model's fields over a summary range, updated by
+scheduled searches every five minutes, and <code>tstats</code> reads
+them much faster than raw search. It suits detections whose fields a
+data model already defines, such as a CIM data model the source is
+mapped to, and that can live with the model's fields only. A summary
+index suits detections that need a statistic the model does not hold,
+such as distinct hosts per destination over 90 days.</p>
+<h3 id="a-summary-is-a-data-source">A summary is a data source</h3>
+<p>Once a detection reads a summary, the summary search is part of the
+detection. If it fails, is disabled, runs long or is edited, the
+detection silently sees less. Treat it as a log source in its own right:
+give it an owner, a documented definition, and a <strong>data health
+check</strong> (a scheduled check that alerts when a data source a
+detection depends on stops arriving, falls well below its normal volume,
+or stops populating a field the logic uses).</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice a large upload from a workstation to an external destination
+that is not on the bank's allow-list and that almost no other host
+contacted that day: a sign of data being sent to a file-sharing service
+or an attacker's server. This is T1567.002 Exfiltration Over Web
+Service: Exfiltration to Cloud Storage, or its parent T1567 when the
+destination is not a storage service.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>The proxy export <code>gmb-proxy</code> for one day:
+<code>src_host</code>, <code>user</code>, <code>dest_host</code>,
+<code>method</code>, <code>url_path</code>, <code>bytes_out</code>
+(bytes sent by the client), <code>timestamp_utc</code>. In the bank's
+SIEM this detection would read <code>gmb_proxy</code>, where the parsed
+<code>bytes_out</code> has been zero for every event since 2026-10-14:
+deployed today, it would find nothing, silently, until the parser is
+fixed. That is the first finding of the worked detection, and it has
+nothing to do with the logic.</p>
+<h3 id="logic">Logic</h3>
+<p>This is the one-day version that runs on the course file. It removes
+the five allow-listed destinations, counts the distinct hosts per
+destination over the day, and keeps uploads of at least 5,000,000 bytes
+to destinations with fewer than three hosts.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:proxy
+    NOT dest_host IN (&quot;updates.endpoint-av.example.net&quot;, &quot;feed.patchvendor.example.net&quot;, &quot;mail.gmb.example.com&quot;, &quot;files.gmb-partner.example.com&quot;, &quot;reporting.regulator-gw.example.org&quot;)
+| eventstats dc(src_host) as hosts_for_dest by dest_host
+| where bytes_out&gt;=5000000 AND hosts_for_dest&lt;3
+| eval severity=&quot;high&quot;, mitre_technique=&quot;T1567.002&quot;
+| table _time event_id src_host user dest_host method url_path bytes_out hosts_for_dest severity mitre_technique</code></pre>
+<p>At the bank's volume the distinct-host count would come from a
+summary instead: a search scheduled once a day writes each destination's
+host count to a summary index, and the detection compares each large
+upload with the last 30 days of those counts. The summary search might
+look like this (not executed; the index name <code>de101_summary</code>
+is the course's):</p>
+<pre class="spl"><code>index=gmb_proxy earliest=-1d@d latest=@d
+| stats dc(src_host) as hosts by dest_host
+| collect index=de101_summary</code></pre>
+<p>Applied to the course file (worked out from the CSV with a script,
+not run in Splunk), the one-day logic selects four rows: four uploads
+from one workstation to one file-sharing destination within about ten
+minutes, about 59 MB in all. The simpler version, every row with
+<code>bytes_out</code> of at least 5,000,000, gives 16. The allow-list
+removes seven of the extra twelve (six uploads to the partner file
+exchange and one to the regulatory reporting gateway), and the rarity
+condition removes the other five (meeting recordings uploaded to a
+video-conference service that five workstations used that day).</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>A single-event rule can express the size and the allow-list; the
+rarity count stays in the SIEM query or the summary. The
+<code>logsource</code> values are the course's own, and the rule has not
+been converted.</p>
+<pre class="yaml"><code>title: Large upload to a destination outside the allow-list
+id: 4d8b1f62-7c3e-4a95-b0d1-5e2a9c7f3b18
+status: experimental
+description: DE 101 S07 worked detection, candidate rows. Uploads of 5,000,000 bytes or more to destinations outside the allow-list. Destination rarity (fewer than 3 hosts in the day) is not expressible here and is applied in the SIEM or a summary.
+logsource:
+    category: proxy
+    product: gmb-course
+detection:
+    big:
+        bytes_out|gte: 5000000
+    allow_listed:
+        dest_host:
+            - updates.endpoint-av.example.net
+            - feed.patchvendor.example.net
+            - mail.gmb.example.com
+            - files.gmb-partner.example.com
+            - reporting.regulator-gw.example.org
+    condition: big and not allow_listed
+fields:
+    - src_host
+    - user
+    - dest_host
+    - bytes_out
+tags:
+    - attack.exfiltration
+    - attack.t1567.002
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>5,000,000 bytes.</strong> A course constant: large for a
+single request from a workstation, small enough to catch a compressed
+folder of documents. ATT&amp;CK's DET0570 gives "e.g., &gt;10MB in
+single session" as an example of its <code>ExfilVolumeThreshold</code>;
+an example is not a measurement, and neither number has been measured at
+the bank.</li>
+<li><strong>The five allow-listed destinations.</strong> The bank's
+approved destinations for automated and bulk traffic. They are excluded
+by exact host name, so a look-alike name is not excluded.</li>
+<li><strong>Fewer than 3 hosts in the day.</strong> A service used for
+work by many people is not rare. Over one day it is a weak measure; over
+30 days of summaries it becomes a strong one.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Slow exfiltration</strong>: many uploads under 5,000,000
+bytes each. A daily sum of <code>bytes_out</code> per host and
+destination closes part of the gap.</li>
+<li><strong>Popular destinations</strong>: uploads to a storage or
+collaboration service many staff use.</li>
+<li><strong>Allow-listed destinations</strong>: an attacker who can
+reach the partner file exchange.</li>
+<li><strong>Traffic that avoids the proxy</strong>, such as servers
+going direct through the firewalls.</li>
+<li><strong>The broken field</strong>: in the SIEM,
+<code>bytes_out</code> reads zero, so the production detection is blind
+until the parser is fixed.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A user sending a large file to a new supplier's or customer's
+file-sharing site.</li>
+<li>Meeting recordings or training videos uploaded to a service few
+people use yet.</li>
+<li>An approved bulk transfer to a destination that was never added to
+the allow-list.</li>
+</ul>
+<h2 id="case">Case</h2>
+<p>Al Noor Health, the fictional Abu Dhabi hospital group, logs about
+120 million web proxy events a day. Its detection engineer, Huda Rahman,
+has written a first beaconing detection for it, modelled on this
+session's: per pair of workstation and destination, at least 20
+connections, a gap range of no more than 120 seconds, and fewer than 3
+hosts per destination. Her draft reads the previous 24 hours of proxy
+events and is scheduled every hour, so that a beacon is caught within an
+hour of the day's pattern becoming visible.</p>
+<p>The SIEM team says the draft reads far too much, and offers two
+alternatives. Option A runs the same search once a day, at 01:00, over
+the previous day. Option B adds a summary search that runs every hour
+over the previous hour and writes, for each pair, the number of
+connections in that hour; the detection would then read the last 24
+hours of the summary instead of the raw events.</p>
+<ol type="1">
+<li>Estimate how many proxy events Huda's draft reads in a day, and how
+many option A and the summary search in option B each read. What does
+each option gain, and what does each give up?</li>
+<li>Option B's summary stores only a count per pair per hour. Which of
+Huda's three conditions can no longer be checked from it, what could the
+summary store instead, or what different measure of regularity could the
+detection use? State the blind spot your choice adds.</li>
+<li>The summary search is now part of the detection. Name two ways it
+could become silently incomplete, and the check you would add for
+each.</li>
+</ol>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>Under ingest pricing, does writing the results of a search to a
+summary index with <code>collect</code> count against the Splunk
+licence? When would it?</li>
+</ol>
+<p>Answer: Not while the summary events keep the default source type
+<code>stash</code>: Splunk says summary indexing is not counted against
+an ingest-priced licence. If <code>collect</code> is given another
+source type, Splunk says that "counts against your license, as if you
+indexed the data again."</p>
+<ol start="2" type="1">
+<li>A detection runs every 15 minutes over the previous 24 hours of
+firewall events. How many times is each event read in a day, and what
+are two ways to cut that without losing the 24-hour view?</li>
+</ol>
+<p>Answer: 96 times (four runs an hour for 24 hours, each covering the
+event). Either run less often over the same range and accept slower
+alerts, or summarise each 15 minutes once into a summary index and let
+the detection read 24 hours of summaries.</p>
+<ol start="3" type="1">
+<li>Why does the bank's 30-day proxy retention limit a first-seen
+destination detection, and how can a summary index help?</li>
+</ol>
+<p>Answer: A first-seen check needs a baseline longer than the window it
+alerts on; with raw proxy events kept for 30 days, "never seen before"
+can only mean "not in the last 30 days". A daily summary of the
+destinations contacted can be kept in an index with its own, longer
+retention, so the baseline can reach further back than the raw data.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Data health check</strong> — A scheduled check that alerts
+when a data source a detection depends on stops arriving, falls well
+below its normal volume, or stops populating a field the logic
+uses.</li>
+<li><strong>High-volume source</strong> — A log source whose daily
+volume dominates the SIEM's licence, storage or search load, such as a
+web proxy or firewall.</li>
+<li><strong>Hourly presence</strong> — The share of hours or days in
+which a host-destination pair appears at all; a measure of regularity
+that a summary of counts can support.</li>
+<li><strong>Sampling</strong> — Processing only a fraction of the
+events, each chosen independently with a set likelihood, so that counts
+are approximate and rare events may be missed.</li>
+<li><strong>Search cost</strong> — The work a search makes the platform
+do (events read, processing and memory), multiplied by how often it
+runs.</li>
+<li><strong>Summary</strong> — A smaller dataset built in the background
+from a large one, keeping only the numbers a later search needs.</li>
+<li><strong>Summary index</strong> — In Splunk, an index that holds the
+results of a scheduled search, so that later searches read the results
+instead of the raw events.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>High-volume sources cost licence, storage, search and analysts'
+time; their retention limits how far back a detection can look.</li>
+<li>A detection scheduled often over a long range reads each event many
+times; match range to schedule, filter early, or read a summary.</li>
+<li>Sampling is for exploring and testing. It breaks rarity, beaconing
+and count thresholds, so it does not belong in a detection that looks
+for rare events.</li>
+<li>A summary index spreads the expensive work over time, can keep data
+longer than the raw source, and loses everything it did not compute; a
+detection that reads one inherits its gaps and needs a health check on
+it.</li>
+<li><strong>Practical takeaway:</strong> when a detection is too
+expensive, decide what it must keep (every connection time, distinct
+hosts, byte totals), build the summary around that, and write down what
+the summary throws away as a blind spot.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Event sampling</em>, Splunk Enterprise 10.9 Search Manual,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/retrieve-events/event-sampling">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/retrieve-events/event-sampling</a></li>
+<li><em>Overview of summary-based search acceleration</em>, Splunk
+Enterprise 10.9 Knowledge Management Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/overview-of-summary-based-search-acceleration">https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/overview-of-summary-based-search-acceleration</a></li>
+<li><em>Use summary indexing for increased search efficiency</em>,
+Splunk Enterprise 10.9 Knowledge Management Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/use-summary-indexing-for-increased-search-efficiency">https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/use-summary-indexing-for-increased-search-efficiency</a></li>
+<li><em>Manage summary index gaps</em>, Splunk Enterprise 10.9 Knowledge
+Management Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/manage-summary-index-gaps">https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/manage-summary-index-gaps</a></li>
+<li><em>collect</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/collect">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/collect</a></li>
+<li><em>Accelerate data models</em>, Splunk Enterprise 10.9 Knowledge
+Management Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/accelerate-data-models">https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/accelerate-data-models</a></li>
+<li><em>Exfiltration Over Web Service: Exfiltration to Cloud
+Storage</em> (T1567.002), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1567/002/">https://attack.mitre.org/techniques/T1567/002/</a></li>
+<li><em>Detection Strategy for Exfiltration to Cloud Storage</em>
+(DET0570), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0570/">https://attack.mitre.org/detectionstrategies/DET0570/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S07-L03.html">← S07-L03 — Misuse in SaaS and email platforms</a><a href="S07-L05.html">S07-L05 — What belongs in the SIEM, and what stays in the platform →</a></nav></main></body></html>

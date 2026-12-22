@@ -1,0 +1,12 @@
+req_id,title,behaviour,scope,data_needed,expected_response,source_paragraphs,attack_technique_working_note,existing_coverage,threat_relevance_1to3,impact_1to3,data_availability_1to3,effort_1to3,priority_score,priority_band,priority_reason
+EXAMPLE,Example from Lesson S02-L03 (Al Noor Health): delete this row before you submit,A process started by an Office application writes a program file to a user's profile folder and a new Run key entry points at that file,All Al Noor Health clinical and administrative workstations (EDR installed); out of scope: servers,"Process creation and file creation events with the parent process, plus registry key changes, from every workstation in scope",Triage analyst isolates the workstation and calls the user within 15 minutes; escalate to incident response if the file is not a known installer,"Lesson S02-L02 extract, paragraphs 2 and 3",T1547.001,None,3,2,2,2,14,P2,See the worked scoring in Lesson S02-L04
+REQ-01,,,,,,,,,,,,,,,
+REQ-02,,,,,,,,,,,,,,,
+REQ-03,,,,,,,,,,,,,,,
+REQ-04,,,,,,,,,,,,,,,
+REQ-05,,,,,,,,,,,,,,,
+REQ-06,,,,,,,,,,,,,,,
+REQ-07,,,,,,,,,,,,,,,
+REQ-08,,,,,,,,,,,,,,,
+REQ-09,,,,,,,,,,,,,,,
+REQ-10,,,,,,,,,,,,,,,

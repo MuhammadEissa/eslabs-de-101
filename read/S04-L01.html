@@ -1,0 +1,530 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S04-L01 — Core SPL patterns for detections | DE 101</title><meta name="description" content="Session 04: Writing Detection Logic in SPL"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/04-writing-detection-logic-in-spl/S04-L01-core-spl-patterns-for-detections.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Writing Detection Logic in SPL</p><h1>S04-L01 — Core SPL patterns for detections</h1><h2 id="overview">Overview</h2>
+<p>Most detections, however clever they look, are built from a handful
+of patterns: keep the events that matter, group them, compare a number
+with a limit, and decide what counts as new, rare or too fast. If you
+can recognise those patterns and write each one cleanly, you can read
+almost any detection and write most of the ones your SOC needs. This
+lesson takes you from "I can filter and count" to the six patterns this
+session uses, on Gulf Meridian Bank's own log files.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S04-O1</strong> Build detections from the core SPL
+patterns: filter, aggregate, threshold, first-seen, rare-value,
+time-window</li>
+</ul>
+<h2 id="1-from-a-search-to-a-detection">1. From a search to a
+detection</h2>
+<p>You already write searches that filter and count. A search becomes
+<strong>detection logic</strong> (the query or rule that selects the
+events a detection should alert on) when it is written so that it can
+run on a schedule, unattended, and produce a result that an analyst can
+act on without asking the author what it meant.</p>
+<p>That change of purpose changes how you write. A hunting search can be
+loose, because the person running it reads every result. Detection logic
+has to be exact about four things:</p>
+<ol type="1">
+<li><strong>Which events it reads</strong>: the index, the source type
+and the event codes.</li>
+<li><strong>What it groups by</strong>: the entity the alert is about,
+such as an account, a host or a source address.</li>
+<li><strong>What it decides</strong>: the condition that turns a group
+of events into an alert.</li>
+<li><strong>What it shows</strong>: the fields the analyst needs to
+start triage.</li>
+</ol>
+<p>This session calls the reusable shapes of that logic
+<strong>detection patterns</strong>. Six of them cover most of what a
+SOC writes:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Pattern</th>
+<th>Question it answers</th>
+<th>Typical SPL</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Filter</td>
+<td>Did this specific thing happen?</td>
+<td><code>search</code> terms, <code>where</code></td>
+</tr>
+<tr class="even">
+<td>Aggregate</td>
+<td>How much of it happened, per entity?</td>
+<td><code>stats count</code>, <code>dc()</code> by a field</td>
+</tr>
+<tr class="odd">
+<td>Threshold</td>
+<td>Is that amount more than normal?</td>
+<td><code>where count &gt;= N</code> after <code>stats</code></td>
+</tr>
+<tr class="even">
+<td>Time window</td>
+<td>Did it happen within a short period?</td>
+<td><code>bin _time</code>, <code>streamstats time_window</code></td>
+</tr>
+<tr class="odd">
+<td>First-seen</td>
+<td>Is this the first time we have seen it?</td>
+<td><code>stats min(_time)</code> compared with now</td>
+</tr>
+<tr class="even">
+<td>Rare value</td>
+<td>Is this value unusual here?</td>
+<td><code>rare</code>, or <code>stats count</code> and a low
+cut-off</td>
+</tr>
+</tbody>
+</table></div>
+<p>Most real detections combine two or three of them. "Ten failed logons
+for one account from one address in ten minutes" is a filter, an
+aggregate, a threshold and a time window together.</p>
+<h3 id="the-course-data">The course data</h3>
+<p>This session's examples and its lab use one working day of logs from
+Gulf Meridian Bank, the course's fictional UAE bank: 17 November 2026,
+from 00:00 to 24:00 UTC. There are two sets of events, each shipped as
+JSON lines and as a CSV with the same rows:</p>
+<ul>
+<li><code>gmb-windows-security</code>: Windows Security events 4624
+(successful logon), 4625 (failed logon) and 4697 (service
+installed).</li>
+<li><code>gmb-sysmon</code>: Sysmon event 1 (process creation).</li>
+</ul>
+<p>Field names follow Microsoft's documentation for each event (for
+example <code>TargetUserName</code>, <code>IpAddress</code>,
+<code>LogonType</code>, <code>Image</code>, <code>CommandLine</code>,
+<code>ParentImage</code>). Three fields are the course's own:</p>
+<ul>
+<li><code>event_id</code> is a unique id for one event, such as
+<code>GMB-SEC-000123</code>. You cite it when you report results. It is
+<strong>not</strong> the Windows event number.</li>
+<li><code>windows_event_code</code> is the Windows event number (4624,
+4625, 4697 or 1).</li>
+<li><code>timestamp_utc</code> is the event time in UTC.</li>
+</ul>
+<p>When the course shows SPL against these files it assumes they were
+loaded into an index named <code>de101</code>, with the source type
+<code>de101:security</code> for the Security events and
+<code>de101:sysmon</code> for the Sysmon events. Those names are course
+choices, not names that a Splunk add-on creates. You do not need Splunk
+for this session: every query in it is also explained in words and
+written as a Sigma rule, and the lab is done from the files. None of the
+SPL in this session has been run in a real Splunk instance; where a
+lesson says what logic selects, that was worked out from the files.</p>
+<h2 id="2-filter-say-exactly-what-you-mean">2. Filter: say exactly what
+you mean</h2>
+<p>A filter keeps the events that matter. In SPL the cheapest filter is
+the first one, at the start of the search, using field and value
+pairs:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4625</code></pre>
+<p>Four rules from Splunk's documentation shape how you write
+filters:</p>
+<ul>
+<li><strong>Values are not case-sensitive in <code>search</code>; field
+names are.</strong> Splunk's search tutorial states: "Field names are
+case sensitive, but field values are not." So
+<code>TargetUserName=ADM-IT01</code> and
+<code>TargetUserName=adm-it01</code> select the same events, but
+<code>targetusername=adm-it01</code> refers to a field that does not
+exist. If you need a case-sensitive match, the <code>CASE()</code>
+directive asks for one.</li>
+<li><strong>Put wildcards at the end.</strong> The Search Manual says
+"The best way to use a wildcard is at the end of a term" and "Avoid
+using wildcards at the beginning of search terms", because prefix
+wildcards can cause performance problems. It also warns that wildcards
+in the middle of a string, especially next to punctuation such as
+<code>_</code> or <code>-</code>, can give inconsistent results.</li>
+<li><strong>Quote values that contain spaces, and double your
+backslashes inside quotes.</strong> A Windows path such as
+<code>C:\Program Files\</code> contains both. Inside quotation marks,
+<code>\\</code> sends a literal backslash.</li>
+<li><strong><code>!=</code> and <code>NOT</code> are different.</strong>
+Splunk's <code>search</code> reference states that
+<code>fieldA!="value2"</code> returns events where <code>fieldA</code>
+exists and has another value, while <code>NOT fieldA=*</code> returns
+events where the field is missing. If some events lack a field,
+<code>!=</code> silently drops them.</li>
+</ul>
+<p>The <code>where</code> command filters with an <strong>eval
+expression</strong> (a calculation or comparison written in SPL's
+expression language) instead of search terms. Use it when you compare
+two fields, compare numbers, or test a calculated value. Its rules
+differ from <code>search</code>: the <code>where</code> reference says
+"The <eval-expression> is case-sensitive", unquoted words are field
+names, and literal strings take double quotes. The only wildcard it
+accepts is through the <code>like()</code> function, which uses
+<code>%</code> for any run of characters; <code>like()</code> is also
+case-sensitive. Lesson S04-L03 returns to what this means for
+evasion.</p>
+<h2 id="3-aggregate-and-threshold-count-the-right-thing-per-entity">3.
+Aggregate and threshold: count the right thing per entity</h2>
+<p>An aggregate turns many events into one row per entity. The
+<code>stats</code> command does this: in Splunk's words, "The
+<code>BY</code> clause returns one row for each distinct value in the
+<code>BY</code> clause fields." A threshold then keeps only the rows
+whose number is high enough.</p>
+<p>The search below counts, for each account, the network logons it made
+and the number of different servers it logged on to, then keeps the
+accounts that reached five or more servers:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4624 LogonType=3
+| eval account=lower(TargetUserName)
+| stats dc(host) as servers count as logons by account
+| where servers &gt;= 5</code></pre>
+<p>Three choices in it matter more than they look:</p>
+<ul>
+<li><strong>The entity.</strong> <code>by account</code> makes each
+result about one account. Grouping by <code>host</code> instead would
+answer a different question (which servers are busy?), and grouping by
+<code>account host</code> would give one row per account and server, so
+no row could ever show "many servers".</li>
+<li><strong>Normalising first.</strong> <code>lower()</code> returns the
+string in lower case. Account names can appear in different cases in
+different events, and <code>stats</code> groups exact values, so
+normalising before grouping keeps one person in one row.</li>
+<li><strong>What is counted.</strong> <code>count</code> counts events.
+<code>dc()</code> counts distinct values: <code>dc(host)</code> asks
+"how many different servers?", which is the question here. An account
+that logs on to one file server 400 times has a high <code>count</code>
+and a <code>dc(host)</code> of 1. Splunk notes that
+<code>distinct_count</code> "requires far more memory than the
+<code>count</code> function", which matters on large data.</li>
+</ul>
+<p><code>stats</code> replaces the events with a table. Afterwards only
+the fields you aggregated or grouped by are left. When you need the
+count <strong>and</strong> the original events, use
+<code>eventstats</code>, which, in Splunk's words, adds the aggregation
+as "a new field that is added to each of the events in your output". A
+common detection shape is <code>eventstats</code> to add a per-entity
+count to every event, then <code>where</code> to keep the events whose
+entity is over the threshold.</p>
+<p>A threshold is a <strong>constant</strong>: a fixed value written
+into the logic, such as a count, a window length or a list. Every
+constant needs a stated assumption, and the assumption should come from
+evidence about normal activity. Lesson S04-L05 covers how to record it;
+for now, notice that "5" in the search above has no reason attached,
+which is exactly the flaw Session 01 found in the bank's old brute-force
+detection.</p>
+<h2 id="4-time-window-fixed-buckets-and-following-windows">4. Time
+window: fixed buckets and following windows</h2>
+<p>Most behaviours that matter happen fast: many attempts in minutes, a
+chain of processes in seconds. A <strong>time window</strong> is the
+period within which the events must fall for the detection to count them
+together. There are three places a window can come from.</p>
+<p><strong>The search's own time range.</strong> A scheduled search runs
+over a range such as the last 10 minutes. Time modifiers set it in the
+search itself: <code>earliest=-10m latest=now</code>. Splunk's
+documentation states that a time range in the search bar "overrides the
+time range that is selected in the Time Range Picker". Whatever the
+search counts, it counts within that range.</p>
+<p><strong>Fixed buckets.</strong> The <code>bin</code> command, also
+called <code>bucket</code>, "puts continuous numerical values into
+discrete sets, or bins". With <code>span=10m</code> on
+<code>_time</code> it rounds each event's time down into a 10-minute
+bucket, so <code>stats ... by _time host</code> counts per host per
+bucket. The buckets are aligned to a fixed base time, so they start at
+fixed clock times. That is simple and cheap, but it has an edge problem:
+a burst that starts at 09:58 and ends at 10:04 is split across two
+buckets, and neither half may reach the threshold.</p>
+<p><strong>A window that follows each event.</strong> The
+<code>streamstats</code> command "adds cumulative summary statistics to
+all search results in a streaming manner". With its
+<code>time_window</code> argument the window is a length of time.
+Splunk's own example, <code>streamstats count time_window=5m</code>,
+"adds a count field to each event"; with the events in ascending time
+order (oldest first), that count is the number of events "in the
+previous 5 minutes". So each event can carry a count such as "how many
+processes this user started on this host in the minute before me".
+Splunk requires that "the events must be sorted in either ascending or
+descending time order" for <code>time_window</code> to work, and a limit
+in <code>limits.conf</code> (<code>max_stream_window</code>, 10,000
+events by default) caps how many events a window holds. The page does
+not say whether an event exactly one window earlier is counted, so do
+not rely on the edge; the course's lab states its own window rule
+precisely so that the answer does not depend on it.</p>
+<p>The search below is meant to give every process start a count of the
+starts by the same user on the same host in the preceding minute, then
+keep the events where that count reached 30, a burst that suggests a
+script rather than a person. Splunk's page shows
+<code>time_window</code> only without a <code>BY</code> clause and does
+not say how the window works per group, so treat the grouped form as
+something to test in Splunk before you rely on it:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:sysmon windows_event_code=1
+| eval user=lower(User)
+| sort 0 _time
+| streamstats time_window=1m count as starts_1m by host user
+| where starts_1m &gt;= 30</code></pre>
+<p><code>sort 0</code> sorts every result: Splunk's <code>sort</code>
+reference says that without a count it stops at 10,000 results, and that
+<code>sort 0</code> "might have a negative impact" on performance. That
+is a cost you accept for correctness when the window logic needs every
+event in order.</p>
+<p>The same choice appears in Sigma. Sigma's correlation specification
+lets a backend handle a time span with fixed boundaries, and asks it to
+warn when "Temporal relationships are only recognized within static time
+boundaries", because that "could cause false negatives". When you write
+the window, say which kind you mean.</p>
+<h2 id="5-first-seen-and-rare-value">5. First-seen and rare value</h2>
+<p>Some behaviours are suspicious not because of how often they happen
+but because they are new or unusual.</p>
+<p><strong>First-seen.</strong> A first-seen pattern alerts the first
+time a combination appears: an account logging on to a server it has
+never used, a process name never seen on a host. The SPL shape is to
+find the earliest time each combination appears across a long baseline
+period, then keep the combinations whose first appearance is recent:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4624 LogonType=10
+| eval account=lower(TargetUserName)
+| stats min(_time) as first_seen by account host
+| where first_seen &gt;= relative_time(now(), &quot;-1d&quot;)</code></pre>
+<p><code>min(_time)</code> gives the earliest time per group.
+<code>_time</code> is stored in UNIX time (seconds since 1970), so it
+can be compared with numbers. <code>now()</code> returns the time the
+search started, or for a scheduled search the time it was scheduled to
+run, and <code>relative_time(now(), "-1d")</code> gives the time one day
+before that. The search therefore needs a time range much longer than
+one day (the <strong>baseline period</strong>, the stretch of history
+that defines "seen before"); with only one day of data, as in the course
+files, every combination is "new". In production, teams usually keep the
+history in a lookup that the detection reads and updates, so that each
+run does not search months of data. Lesson S04-L04 covers lookups.</p>
+<p><strong>Rare value.</strong> A rare-value pattern alerts on values
+that occur very few times, such as a parent process seen once among
+thousands. The <code>rare</code> command "displays the least common
+values in a field", ten of them by default, with a <code>count</code>
+and a <code>percent</code> for each. More often detections use
+<code>stats count by</code> the value and a low cut-off, because that
+makes the cut-off an explicit, documented constant rather than "the
+bottom ten".</p>
+<p>Both patterns depend heavily on the baseline: what counts as "new" or
+"rare" is only as good as the history behind it. If the history is short
+or the environment changes often (new servers, new software), first-seen
+and rare-value detections are noisy. They are strongest on stable
+things, such as the set of administrators who use remote desktop to
+domain controllers.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice a single source address failing to log on to many different
+accounts within a short period. This is <strong>password
+spraying</strong>: an attack that tries one or a few common passwords
+against many accounts, so that each account sees only one or two
+failures. A per-account brute-force detection misses it by design,
+because no single account crosses its threshold. ATT&amp;CK v20.1 lists
+it as T1110.003 Password Spraying, under T1110 Brute Force.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Windows Security event 4625 (an account failed to log on) from the
+bank's servers, in <code>gmb-windows-security</code>. Fields:
+<code>windows_event_code</code>, <code>TargetUserName</code> (the
+account tried), <code>IpAddress</code> (where the attempt came from),
+<code>host</code> (the server that logged it),
+<code>timestamp_utc</code>.</p>
+<h3 id="logic">Logic</h3>
+<p>The search keeps failed logons, puts them into 30-minute buckets,
+counts the distinct accounts each source address failed against in each
+bucket, and keeps the sources with ten or more.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4625
+| eval account=lower(TargetUserName)
+| bin _time span=30m
+| stats dc(account) as accounts count as failures values(host) as targets by _time IpAddress
+| where accounts &gt;= 10
+| table _time IpAddress accounts failures targets</code></pre>
+<p>Applied to the course files (worked out from the CSV, not run in
+Splunk), this logic selects one source address in one bucket: 25
+failures against 25 different account names between 13:30 and 14:00 UTC.
+No other source address failed against more than two different accounts
+in any 30-minute bucket that day.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>Sigma expresses this as a simple rule that selects failed logons,
+plus a <strong>correlation rule</strong>: a Sigma rule, defined in its
+own specification, that counts or relates the events matched by other
+rules, grouped by chosen fields over a time span. The two documents are
+separated by <code>---</code>. Sigma's usual field name
+<code>EventID</code> would need to be mapped to the course's
+<code>windows_event_code</code> when the rule is converted; that mapping
+is not set up in this course, and none of the session's Sigma rules has
+been converted.</p>
+<pre class="yaml"><code>title: Failed logon
+id: 8d1f0a52-3c47-4e8b-9f61-2a7b5c9d0e14
+name: de101_s04_failed_logon
+status: experimental
+description: DE 101 S04 worked detection, base rule. Windows failed logons.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+    condition: selection
+level: informational
+---
+title: One source failing against many accounts
+id: 3b6e9c21-7a45-4f0d-8e12-5c9a1d7f4b63
+status: experimental
+description: DE 101 S04 worked detection. Ten or more distinct accounts with failed logons from one source address within 30 minutes.
+correlation:
+    type: value_count
+    rules:
+        - de101_s04_failed_logon
+    group-by:
+        - IpAddress
+    timespan: 30m
+    condition:
+        field: TargetUserName
+        gte: 10
+tags:
+    - attack.credential-access
+    - attack.t1110.003
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>10 distinct accounts.</strong> At Gulf Meridian Bank one
+workstation serves one person, and the remote desktop users connect from
+one VPN address each, so a source that fails against more than two or
+three accounts is already unusual. On the course day no other source
+exceeded two. Ten leaves a wide margin above that evidence; it is
+reviewed if the bank adds more shared kiosks or a gateway that hides
+many users behind one address.</li>
+<li><strong>30 minutes.</strong> Sprays that want to stay under lockout
+policies pause between rounds. Thirty minutes catches a round that tries
+a list of accounts at a pace of seconds or minutes per attempt. It is a
+balance between cost and recall, not a measured spray speed.</li>
+<li><strong>Fixed 30-minute buckets.</strong> Chosen for cost and
+simplicity. The price is the edge problem described in section 4.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Slow sprays.</strong> A spray that tries a few accounts
+every hour never reaches ten in one bucket.</li>
+<li><strong>Bucket edges.</strong> A round of 16 accounts split 8 and 8
+across two buckets is missed. A following window
+(<code>streamstats time_window</code>) closes this gap at more
+cost.</li>
+<li><strong>Many sources.</strong> A spray spread across many addresses
+puts few accounts behind each one.</li>
+<li><strong>Other logon paths.</strong> VPN, web mail and cloud sign-ins
+are not in this source. Sprays often target them first.</li>
+<li><strong>Missing or shared addresses.</strong> Some logons record
+<code>-</code> instead of an address; every such failure is grouped
+under one value, which can hide or inflate a source.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A shared device or gateway where many people sign in, such as a
+training room PC or a remote access gateway that presents one address
+for many users.</li>
+<li>A misconfigured application or script that tries a list of service
+accounts.</li>
+<li>The bank's own vulnerability scanner or a penetration test, which
+would be benign true positives if the activity was authorised.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague adapts the worked detection above but writes
+<code>stats count as accounts by IpAddress</code> instead of
+<code>dc(account)</code>. What does the new version count, and why does
+that break it as a spraying detection?</li>
+</ol>
+<p>Answer: It counts failed logon events per source, not different
+accounts. One account retried 30 times from one device now looks the
+same as 30 accounts tried once, so stale passwords on phones and drives
+flood it, while the spray it was built for is no longer distinguished
+from them. Spraying is about breadth, so the count must be
+<code>dc()</code> of the normalised account name.</p>
+<ol start="2" type="1">
+<li>Why does a first-seen detection run over only one day of data treat
+everything as new?</li>
+</ol>
+<p>Answer: First-seen compares each combination's earliest appearance
+with a cut-off. If the history covers only the same day, every
+combination's earliest appearance is inside the cut-off. It needs a
+baseline period much longer than the window it alerts on, or a stored
+history in a lookup.</p>
+<ol start="3" type="1">
+<li>A script starts 40 processes on one host between 10:59:30 and
+11:00:30. A detection counts process starts per host in fixed 1-minute
+buckets with a threshold of 30. Will it fire, and why?</li>
+</ol>
+<p>Answer: Possibly not. Fixed buckets start at fixed clock times, so
+the burst is split into a 10:59–11:00 bucket and an 11:00–11:01 bucket,
+and if neither part reaches 30 the detection stays silent. A window that
+follows each event (<code>streamstats</code> with
+<code>time_window</code>) avoids this, at more cost.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Aggregate</strong> — A detection pattern that turns many
+events into one row per entity, such as a count of failed logons per
+account, using <code>stats</code> or a similar command.</li>
+<li><strong>Baseline period</strong> — The stretch of history a
+detection uses to decide what is normal or already seen, whether for a
+first-seen or rare-value search or for a statistical baseline.</li>
+<li><strong>Constant</strong> — A fixed value written into detection
+logic, such as a threshold, a window length or a list of approved
+values; each needs a stated assumption.</li>
+<li><strong>Correlation rule</strong> — A Sigma rule, defined in its own
+specification, that counts or relates the events matched by other rules,
+grouped by chosen fields over a time span.</li>
+<li><strong>Detection logic</strong> — The query or rule that selects
+the events a detection should alert on.</li>
+<li><strong>Detection pattern</strong> — A reusable shape of detection
+logic, such as filter, aggregate, threshold, time window, first-seen or
+rare value, that most detections combine.</li>
+<li><strong>Eval expression</strong> — A calculation or comparison
+written in SPL's expression language and used by commands such as
+<code>eval</code> and <code>where</code>.</li>
+<li><strong>First-seen</strong> — A detection pattern that alerts the
+first time a value or combination appears, judged against a baseline
+period.</li>
+<li><strong>Fixed bucket</strong> — A time window that starts and ends
+at fixed clock times, such as every 10 minutes on the hour, so that a
+burst can be split across two buckets.</li>
+<li><strong>Password spraying</strong> — An attack that tries one or a
+few common passwords against many accounts, so that each account sees
+only one or two failures.</li>
+<li><strong>Rare value</strong> — A detection pattern that alerts on
+values that occur very few times in the data.</li>
+<li><strong>Threshold</strong> — A detection pattern, and the constant
+behind it, that keeps only groups whose count or other number reaches a
+set limit.</li>
+<li><strong>Time window</strong> — The period within which events must
+fall for a detection to count them together.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Detection logic must say exactly which events it reads, what it
+groups by, what it decides and what it shows.</li>
+<li>Six patterns cover most detections: filter, aggregate, threshold,
+time window, first-seen and rare value. Real detections combine
+them.</li>
+<li>In <code>search</code>, values are case-insensitive and field names
+are case-sensitive; <code>where</code> and <code>like()</code> are
+case-sensitive. Put wildcards at the end, never at the start.</li>
+<li>Fixed buckets are cheap but split bursts at their edges; a window
+that follows each event avoids that at more cost. Say which one you
+mean.</li>
+<li><strong>Practical takeaway:</strong> before you write a threshold,
+decide the entity it is about, normalise the field you group by, and
+write down why the number and the window are what they are.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>stats</em> command, Splunk Enterprise 10.9 SPL Search Reference,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/stats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/stats</a></li>
+<li><em>streamstats</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats</a></li>
+<li><em>bin</em> command, Splunk Enterprise 10.9 SPL Search Reference,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/bin">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/bin</a></li>
+<li><em>Wildcards</em>, Splunk Enterprise 10.9 Search Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/wildcards">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/wildcards</a></li>
+<li><em>Use fields to search</em>, Splunk Enterprise 10.9 Search
+Tutorial, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/get-started/search-tutorial/10.9/part-4-searching-the-tutorial-data/use-fields-to-search">https://help.splunk.com/en/splunk-enterprise/get-started/search-tutorial/10.9/part-4-searching-the-tutorial-data/use-fields-to-search</a></li>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+<li><em>Password Spraying</em> (T1110.003), MITRE ATT&amp;CK v20.1, The
+MITRE Corporation: <a
+href="https://attack.mitre.org/techniques/T1110/003/">https://attack.mitre.org/techniques/T1110/003/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S03-lab.html">← Lab 03 — Audit a log inventory and write two change requests</a><a href="S04-L02.html">S04-L02 — Raw search, data models and search cost →</a></nav></main></body></html>

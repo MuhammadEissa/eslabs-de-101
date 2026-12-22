@@ -1,0 +1,602 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S08-L03 — Measuring the quality of a detection | DE 101</title><meta name="description" content="Session 08: Testing, Validation and Tuning"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/08-testing-validation-and-tuning/S08-L03-measuring-the-quality-of-a-detection.md">View on GitHub</a></div></div><main><p class="ses">Session 08: Testing, Validation and Tuning</p><h1>S08-L03 — Measuring the quality of a detection</h1><h2 id="overview">Overview</h2>
+<p>"It's a noisy rule" is a feeling. "Two of its 40 alerts were worth
+having, and the other 38 took five hours" is a measurement, and only the
+second can win an argument about what to do next. This lesson shows how
+to count alerts fairly, turn the counts into precision, recall and cost,
+and say honestly how much each number can carry.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S08-O3</strong> Measure quality: true and false
+positives, precision, recall, and what each costs the SOC</li>
+</ul>
+<h2 id="1-decide-how-you-will-count">1. Decide how you will count</h2>
+<p>Session 01 defined <strong>precision</strong> as true positives
+divided by true positives plus false positives, and
+<strong>recall</strong> as true positives divided by true positives plus
+false negatives. The arithmetic is easy. The hard part is deciding which
+alert is which, and two people who count differently get different
+numbers from the same queue.</p>
+<p>A <strong>counting rule</strong> is the written decision about what
+counts as a true positive and what does not when a detection is
+measured. Lesson S01-L05 said that a team must make this choice in
+advance and write it down, and promised that this session would make it
+standard practice. Here is the course's rule:</p>
+<blockquote>
+<p>Every alert is on one side of one line: <strong>of concern</strong>
+or <strong>not of concern</strong>. An alert is of concern when the
+activity was carried out by an intruder, or by anyone acting as one,
+including an authorised red team. Only alerts of concern count as true
+positives. Every other alert counts against the detection.</p>
+</blockquote>
+<p>The side an alert is put on is its <strong>measurement
+class</strong>. It exists only for measuring. It is not a disposition,
+and it does not mean that an analyst did something wrong by closing the
+alert another way.</p>
+<h3 id="why-the-red-team-counts-and-the-administrator-does-not">Why the
+red team counts, and the administrator does not</h3>
+<p>Session 01 also defined the <strong>benign true positive</strong>: an
+alert where the logic correctly found the behaviour it describes, but
+the behaviour was authorised, such as a penetration test or a planned
+administrative action. That term is still right, and you should still
+use it. It answers a different question.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>Triage asks</th>
+<th>Measurement asks</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Question</td>
+<td>What happened here, and does anyone need to respond?</td>
+<td>Is this detection finding what we built it to find, and at what
+price?</td>
+</tr>
+<tr class="even">
+<td>Red team action the detection targets</td>
+<td>Benign true positive, or "authorised activity": nobody needs to
+respond</td>
+<td>Counts as a true positive: it stands in for an intruder and proves
+the detection would see one</td>
+</tr>
+<tr class="odd">
+<td>Administrator's planned work that matches</td>
+<td>Benign true positive: nobody needs to respond</td>
+<td>Counts against the detection: an analyst spent time, and there was
+nothing to find</td>
+</tr>
+</tbody>
+</table></div>
+<p>So one alert can carry the triage label "benign true positive" and
+still be counted as a true positive when the detection is measured. The
+disposition is not changed to pretend that an attack took place. It
+records authorised activity; the measurement class records that the
+detection did its job. Keep both facts, in two fields.</p>
+<p>Many alert queues have only one field, the disposition. Then the
+class has to be worked out: from the label where the label settles it,
+and from a second source, such as the red team's log, where it does not.
+Write the class in your own working copy. Leave the authorised alert's
+disposition in the queue as it is.</p>
+<p>The two examples inside Session 01's single term fall on different
+sides here, and that is the point of the line. A penetration tester does
+what an intruder would do. An administrator doing planned work does not,
+however similar the event looks.</p>
+<h3 id="the-other-convention">The other convention</h3>
+<p>Many teams count more strictly: only alerts that needed a response
+are true positives, so authorised tests do not count. Neither is wrong.
+They answer different questions, and the difference is easy to state.
+Under the strict convention, precision reads as "how often does this
+alert mean trouble?", and it is lower whenever the period included a
+test. For a detection that has met no real attack it is zero, however
+good the logic. Under the course's rule, precision reads as "how often
+does this alert show what it was built to show?"</p>
+<p>Session 01's GMB-DET-031 shows both. It raised 212 alerts in 30 days:
+4 from a penetration test and none from an attack. By this session's
+rule its precision is 4 ÷ 212, or 1.9 per cent. By the strict rule it is
+zero. Whichever you use, name it beside the number, and never compare a
+figure from one convention with a figure from the other.</p>
+<p>One refinement. Tests that the detection team plans for its own
+detection are of concern under the rule, but a team could raise its
+precision simply by testing more often. So when the period includes your
+own planned tests, give the figures twice: with them, and with those
+alerts left out altogether.</p>
+<h2 id="2-precision-volume-and-cost">2. Precision, volume and cost</h2>
+<h3 id="precision">Precision</h3>
+<p>With the counting rule settled, precision is one division:</p>
+<pre class="text"><code>precision = alerts of concern / all alerts</code></pre>
+<p>A worked line: a detection raises 40 alerts in 30 days and 2 are of
+concern. Precision is 2 ÷ 40 = 0.05, or 5.0 per cent. The remaining 38
+are false positives for this purpose, whichever label the analysts
+used.</p>
+<p>Count <strong>alerts</strong>, not events. One alert may gather ten
+events, and an analyst opens it once. Counting events measures how the
+detection groups its results, not how good it is.</p>
+<h3 id="volume">Volume</h3>
+<p><strong>Alert volume</strong> is alerts divided by days: 40 ÷ 30 =
+1.33 a day. Give it beside precision, because precision alone hides
+scale. Five per cent of 40 alerts is a mild nuisance. Five per cent of
+4,000 is a room full of tired people.</p>
+<h3 id="what-each-kind-of-alert-costs">What each kind of alert
+costs</h3>
+<p>The cost of an alert is the time an analyst spends on it. If the
+queue records the minutes for each alert, add them up. If it does not,
+time a sample of 20 and multiply. Then set the total against what was
+found:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>Detection A</th>
+<th>Detection B</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Alerts in 30 days</td>
+<td>40</td>
+<td>400</td>
+</tr>
+<tr class="even">
+<td>Of concern</td>
+<td>2</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>Precision</td>
+<td>5.0%</td>
+<td>5.0%</td>
+</tr>
+<tr class="even">
+<td>Minutes for each alert</td>
+<td>8</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td>Analyst time</td>
+<td>40 × 8 = 320 minutes, 5.3 hours</td>
+<td>400 × 3 = 1,200 minutes, 20.0 hours</td>
+</tr>
+<tr class="even">
+<td>Time for each find</td>
+<td>5.3 ÷ 2 = 2.7 hours</td>
+<td>20.0 ÷ 20 = 1.0 hour</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two have the same precision and are not alike. B takes nearly
+four times as many hours in total and finds each case for less than half
+the time. Which one to tune first depends on what is scarce: hours in
+the week, or finds. A table like this lets the SOC lead make that choice
+with numbers.</p>
+<p>A false positive costs more than its minutes. Session 01 named the
+rest <strong>alert fatigue</strong>: after thirty harmless alerts, the
+thirty-first gets less attention. That cost cannot be read from a
+column. You can sometimes see its trace, though, in alerts closed very
+quickly, closed without a note, or closed with the same comment as the
+last twenty.</p>
+<p>A false negative costs something of another kind. No analyst time is
+spent at all, and the price arrives later as a longer intrusion. Session
+01 said that "Precision is cheap to improve, recall is expensive",
+because narrowing a detection is easy and often loses true positives
+silently. Measuring them is uneven too: precision can be worked out from
+the queue in an afternoon, and recall needs evidence from outside
+it.</p>
+<h2 id="3-check-the-labels-before-you-trust-the-count">3. Check the
+labels before you trust the count</h2>
+<p>Precision is only as good as the dispositions behind it. Dispositions
+are typed by busy people at the end of an investigation, for a different
+purpose, and nobody expected them to become statistics. Before you
+publish a number, compare them with a second source: the incident team's
+timeline, the change calendar, the red team's log, the owner of the
+system.</p>
+<p>Two different things turn up, and only one matters.</p>
+<p><strong>Labels that differ on the same side of the line.</strong> One
+analyst closes a backup job as "false positive", another closes the same
+job as "benign true positive". Both are not of concern. Precision does
+not move. Agreeing on one label is good housekeeping, but it is not a
+correction to the measurement, and re-sorting a thousand alerts for
+tidiness is an afternoon nobody will get back.</p>
+<p><strong>Alerts counted on the wrong side of the line.</strong> The
+label put an alert of concern among the routine ones, or routine work
+among the attacks. Moving it changes the figure. If the alert was an
+authorised test, only its measurement class moves: "benign true
+positive" was the right disposition. If it was a real intruder's action,
+the disposition was wrong as well, and that matters more than the
+figure: the tool saw it and the process missed it. Each one deserves a
+sentence on why it happened. Was the context missing from the alert? Did
+it look like the twenty before it?</p>
+<p>So report two sets of figures: <strong>as recorded</strong>, taking
+each class from the disposition and its note as they stand, and
+<strong>as reviewed</strong>, after moving the alerts found on the wrong
+side. The gap between the two is a finding about triage and
+record-keeping, not about the logic.</p>
+<p>Duplicates need a rule as well. If a second alert is about the same
+activity as a first, put it on the same side as the first, and count it.
+It cost an analyst time too.</p>
+<p>This search does the counting, once the reviewed side of the line is
+stored in a field. It adds up the alerts of concern and the minutes,
+then works out precision and hours. The index and field names are
+examples; use those of your own case system. Like the other searches in
+this session, it has not been run in Splunk for this course, so test it
+on a few alerts you have counted by hand:</p>
+<pre class="spl"><code>index=soc_alerts detection_name=&quot;Administrative tool started by a user outside IT&quot; earliest=-30d
+| eval of_concern=if(reviewed_side=&quot;of concern&quot;, 1, 0)
+| stats count as alerts sum(of_concern) as true_positives sum(minutes_to_triage) as minutes
+| eval precision_pct=round(100*true_positives/alerts, 1)
+| eval hours=round(minutes/60, 1)</code></pre>
+<h2 id="4-recall-what-a-few-known-cases-can-tell-you">4. Recall: what a
+few known cases can tell you</h2>
+<p>Precision asks about the alerts you have. Recall asks about the
+behaviour that happened, including the cases that raised no alert, and
+the alert queue cannot tell you about those. You need a list from
+somewhere else.</p>
+<p>A <strong>known instance</strong> is an occurrence of the targeted
+behaviour that you know about from a source other than the detection
+itself: an incident timeline, a red team's log, a planned test, a
+complaint. A case that you know about only because the detection found
+it does not count: a list made of its own successes would always give
+100 per cent. A <strong>recall estimate</strong> is the share of known
+instances that the detection caught:</p>
+<pre class="text"><code>recall estimate = known instances that raised an alert / all known instances</code></pre>
+<p>Suppose a detection's known instances over a year are nine: seven
+actions from two exercises and two from incidents. It caught five. The
+estimate is 5 ÷ 9, or 55.6 per cent. Before that number goes into a
+report, ask what it can carry.</p>
+<p><strong>It can say</strong> that four real occurrences got past the
+detection. That is certain, and it is the most useful part. Each miss
+has a cause you can find.</p>
+<p><strong>It can say</strong> whether a change made things worse. Run
+the old and new versions against the same nine instances. If the new one
+catches four, something was lost.</p>
+<p><strong>It cannot say</strong> that the detection catches just over
+half of attacks. Nine instances are few. If one more had been caught,
+the figure would be 66.7 per cent; one fewer, 44.4. A single case moves
+it by eleven points.</p>
+<p><strong>It cannot say</strong> much about intruders you have not met.
+The list is not a fair sample. Red team actions come from one team with
+its own habits and favourite tools. Seven actions by the same people may
+be one method repeated. And incidents get on to the list because
+somebody noticed them, which leaves out exactly the ones nobody noticed.
+The true figure could be far lower.</p>
+<p>So write a recall estimate in this form: both counts, where the
+instances came from, and the reason for each miss. "Five of nine known
+instances (55.6 per cent); seven from two red team exercises, two from
+incidents; the four misses are explained below" is honest. "Recall: 56%"
+is not, although it is the same number.</p>
+<h3 id="the-misses-are-worth-more-than-the-percentage">The misses are
+worth more than the percentage</h3>
+<p>For each missed instance, find out why. There are two broad
+kinds:</p>
+<ul>
+<li><strong>A logic blind spot.</strong> The event reached the SIEM and
+the logic did not select it, for example because the behaviour was
+carried out with another tool. The remedy is to change the logic, add a
+second detection, or write the blind spot down.</li>
+<li><strong>A data blind spot.</strong> The event never arrived, for
+example because the system does not send that log. No change to the
+logic will help. The remedy is a logging change request, as in Session
+03.</li>
+</ul>
+<p>Mixing the two wastes effort. A team that widens its logic to catch
+an event it does not collect gains nothing but noise.</p>
+<p>One practical consequence: tuning that removes noise does not improve
+recall. At best it leaves recall where it was. If somebody reports that
+recall rose after exclusions were added, they have changed the list, not
+the detection.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<p>This example measures a detection you already know from Sessions 04
+and 05, over its two-week trial.</p>
+<h3 id="requirement">Requirement</h3>
+<p>Notice an administrative tool started by a user outside IT, because
+it suggests a misused account. Gulf Meridian Bank released the detection
+to a monitored trial from 23 December 2026 to 5 January 2027 (14 days)
+under the plan in Lesson S05-L05. The plan expected zero to two alerts a
+week, allowed at most five in the two weeks, and asked for one
+production run of the positive test.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Sysmon event 1 (process creation) from the head office workstation
+group and the servers in scope: <code>Image</code>, <code>User</code>,
+<code>host</code> and the time. For the measurement: the trial's alert
+list, with each alert's disposition, checked against the SOC's test
+record and the account owners.</p>
+<h3 id="logic">Logic</h3>
+<p>The search is unchanged from Lesson S04-L02. It finds starts of the
+three tools, removes accounts that follow the bank's IT naming
+conventions, and groups what is left by host and user:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:sysmon windows_event_code=1 (Image=&quot;*\\mstsc.exe&quot; OR Image=&quot;*\\mmc.exe&quot; OR Image=&quot;*\\ServerManager.exe&quot;)
+| eval user=lower(User)
+| where NOT (like(user, &quot;gmb_it.support%&quot;) OR like(user, &quot;gmb_adm-%&quot;))
+| stats count min(_time) as first_seen max(_time) as last_seen values(Image) as tools by host user</code></pre>
+<p>The trial raised five alerts:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Day</th>
+<th>What was started</th>
+<th>Disposition recorded</th>
+<th>Reviewed: measurement class</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2</td>
+<td>A treasury dealer opened Remote Desktop to GMB-RDS01, a server
+treasury staff use</td>
+<td>Benign true positive</td>
+<td>Not of concern</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>An operations analyst who looks after a print queue opened the print
+management console</td>
+<td>False positive</td>
+<td>Not of concern</td>
+</tr>
+<tr class="odd">
+<td>8</td>
+<td>A second treasury dealer's account opened Remote Desktop to
+GMB-SQL01, a database server</td>
+<td>Benign true positive</td>
+<td><strong>Of concern</strong>: the account was being misused</td>
+</tr>
+<tr class="even">
+<td>9</td>
+<td>A third treasury dealer opened Remote Desktop to GMB-RDS01</td>
+<td>Benign true positive</td>
+<td>Not of concern</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>The SOC's test account opened Remote Desktop to GMB-FS01</td>
+<td>Benign true positive, with the note "planned SOC test"</td>
+<td>Of concern: the planned positive test</td>
+</tr>
+</tbody>
+</table></div>
+<p>"As recorded" needs a little care here. Four of the alerts have the
+same disposition, and only day 13 has a note that says it was a planned
+test. So the record as it stands puts one alert, day 13, on the side of
+concern. The measures follow by hand:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Measure</th>
+<th>As recorded</th>
+<th>As reviewed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Alerts</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td>True positives</td>
+<td>1</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td>Precision</td>
+<td>1 ÷ 5 = 20.0%</td>
+<td>2 ÷ 5 = 40.0%</td>
+</tr>
+<tr class="even">
+<td>Alerts a day</td>
+<td>5 ÷ 14 = 0.36</td>
+<td>0.36</td>
+</tr>
+</tbody>
+</table></div>
+<p>Day 8 is the reason for reviewing. It was closed with the same label
+as the two dealers beside it, because it looked like them. The
+difference was the server. Its disposition was wrong and has to be
+corrected in the queue. Day 13 keeps its disposition: the activity was
+authorised, and the alert still counts as a true positive of the
+detection.</p>
+<p>Leave the SOC's own planned test out of the count altogether and one
+alert in four is of concern, 25.0 per cent. Under the strict convention,
+where the test stays in the count but is not a true positive, it is one
+in five, 20.0 per cent. The whole spread from 20 to 40 comes from a
+single alert. With five alerts, each one moves precision by about 20
+points, so neither figure is worth quoting to one decimal in a report.
+What the trial supports is a sentence: "Five alerts in two weeks; one
+was a real misuse of an account, one was our own test, and three were
+staff using tools their jobs need."</p>
+<p>Against the plan, the volume criterion was met: five alerts, never
+more than one in a day, so nothing triggered a rollback. The planned
+test fired. The plan also asked that every false positive be fixed or
+documented, which Lesson S08-L04 takes up, and that data health and
+search cost be checked, for which this example gives no figures.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>The rule is the one released in the repository as
+<code>admin_tool_outside_it.yml</code>. Measurement does not change
+it:</p>
+<pre class="yaml"><code>title: Administrative tool started by a user outside IT
+id: 6f2c8e41-9b3d-4a57-8c10-7d4e2f6a9b85
+status: experimental
+description: DE 101 S04 worked detection. Remote desktop client, MMC or Server Manager started by an account outside the bank&#39;s IT naming conventions.
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - &#39;\mstsc.exe&#39;
+            - &#39;\mmc.exe&#39;
+            - &#39;\ServerManager.exe&#39;
+    filter_it:
+        User|startswith:
+            - &#39;GMB\it.support&#39;
+            - &#39;GMB\adm-&#39;
+    condition: selection and not filter_it
+falsepositives:
+    - New IT staff whose accounts do not yet follow the naming conventions
+tags:
+    - attack.lateral-movement
+    - attack.t1021.001
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>14 days.</strong> The bank's default trial length. It
+assumes no monthly activity affects this detection. It is too short to
+measure precision closely when alerts are this rare, and the review
+should say so.</li>
+<li><strong>The measurement class.</strong> It assumes the reviewer
+asked someone who knows: the account owner, or the test record. A class
+taken from the alert alone repeats the mistake of day 8.</li>
+<li><strong>The three tools and two naming conventions.</strong> As in
+Lesson S04-L02: they assume the standard desktop build and the joiner
+process.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Everything the logic misses is missing from the
+count.</strong> A renamed copy of a tool, or an intruder using an IT
+account, raised no alert and appears in no figure above.</li>
+<li><strong>Recall is unknown.</strong> The trial has one known
+instance, the team's own test. The misuse on day 8 is known only because
+the detection found it, so it is not a known instance and cannot count
+in a recall estimate. One instance is not an estimate.</li>
+<li><strong>Fourteen days in one season.</strong> Year-end leave may
+have lowered normal use of the tools. A second measurement after 30
+ordinary days would show it.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>Treasury staff opening the remote desktop server their work uses,
+two alerts of the five.</li>
+<li>A business user who legitimately looks after one printer queue or
+certificate, one alert.</li>
+<li>As in Session 04, new IT staff whose accounts do not follow the
+naming conventions; none appeared in the trial.</li>
+</ul>
+<h2 id="5-report-the-measurement">5. Report the measurement</h2>
+<p>A measurement is finished when somebody can act on it. For each
+detection, one short block is enough: the period; the counting rule;
+alerts and alerts a day; of concern, as recorded and as reviewed;
+precision; analyst hours; the recall estimate with both counts and its
+sources; the misses and their kinds; and one sentence saying what you
+recommend.</p>
+<p>Three rules keep the block honest:</p>
+<ul>
+<li><strong>Give counts with every percentage.</strong> "40 per cent (2
+of 5)" warns the reader by itself.</li>
+<li><strong>Compare like with like.</strong> The same detection over the
+same period under the same counting rule. A quieter month is not an
+improvement.</li>
+<li><strong>Do not chase a target.</strong> If a team is told to reach
+80 per cent precision, the quickest way is to exclude everything
+doubtful, and nobody will count what was lost. Ask for the figure and
+the list of true positives kept, together.</li>
+</ul>
+<p>The measurement also decides what may be claimed. Gulf Meridian Bank
+has run GMB-DET-045, "Scheduled task tool used", since April 2026. You
+will not find it among the existing detections in Session 02's asset
+profile, because that column lists only detections the bank counts as
+coverage, and this one was thought too noisy to count. Nobody had
+measured it. An opinion took a detection off the coverage map with no
+number behind it. This session's lab supplies the number.</p>
+<p>There is no precision that every detection should reach. A detection
+for a rare and disastrous event can be worth keeping at 2 per cent, if
+it raises three alerts a month. A detection for something common and
+mild may not be worth it at 50. The measure tells you the price. The
+requirement from Session 02 tells you what you are willing to pay.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>In 30 days a detection raised 50 alerts: 2 came from an intruder, 3
+from an authorised red team doing what the detection targets, and 45
+from administrators' planned work. What is its precision under this
+lesson's counting rule, and under the strict convention?</li>
+</ol>
+<p>Answer: Under this lesson's rule the red team's actions stand in for
+an intruder, so 2 + 3 = 5 alerts are of concern: 5 ÷ 50 = 10.0 per cent.
+Under the strict convention only the intruder's 2 count: 2 ÷ 50 = 4.0
+per cent. The 45 administrators' alerts count against the detection in
+both. Name the convention beside the figure.</p>
+<ol start="2" type="1">
+<li>Two analysts disagree about the label for a scheduled report that
+keeps matching a detection: one uses "false positive", the other "benign
+true positive". Does settling the argument change the detection's
+measured precision?</li>
+</ol>
+<p>Answer: No. Both labels put the alert on the same side of the line:
+the organisation's own work, not of concern. Agreeing on one label makes
+the records tidier, but the number of alerts of concern and the number
+of alerts stay the same.</p>
+<ol start="3" type="1">
+<li>A detection has a precision of 5 per cent. Is that enough to say it
+should be tuned or retired first?</li>
+</ol>
+<p>Answer: No. Look at the volume, the minutes for each alert and what a
+find is worth. One find in twenty from a detection that raises a handful
+of alerts a month may be cheap for what it protects, while a detection
+with better precision and a hundred times the volume may be costing the
+SOC a full-time analyst.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Alert volume</strong> — The number of alerts a detection
+raises in a period, usually given as alerts a day.</li>
+<li><strong>Benign true positive</strong> — An alert where the logic
+correctly found the behaviour it describes, but the behaviour was
+authorised, such as a penetration test or a planned administrative
+action.</li>
+<li><strong>Counting rule</strong> — The written decision, made before
+measuring, about which alerts count as true positives and which count
+against the detection.</li>
+<li><strong>Known instance</strong> — An occurrence of the targeted
+behaviour that is known from a source other than the detection itself,
+such as an incident timeline or a red team's log.</li>
+<li><strong>Measurement class</strong> — The side of the line an alert
+is put on when a detection is measured, of concern or not of concern; it
+is kept apart from the disposition the analyst recorded.</li>
+<li><strong>Of concern</strong> — In this course's counting rule, an
+alert on activity carried out by an intruder or by anyone acting as one,
+including an authorised red team; every other alert is not of
+concern.</li>
+<li><strong>Precision</strong> — The proportion of a detection's alerts
+that are true positives: true positives divided by true positives plus
+false positives.</li>
+<li><strong>Recall</strong> — The proportion of real occurrences of the
+targeted behaviour that a detection catches: true positives divided by
+true positives plus false negatives.</li>
+<li><strong>Recall estimate</strong> — The share of known instances that
+raised an alert, always given with both counts and the source of the
+instances.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Write the counting rule first. In this course an alert is of concern
+if an intruder, or an authorised team acting as one, did it; everything
+else counts against the detection.</li>
+<li>"Benign true positive" remains the right triage label for authorised
+activity. Measuring asks a different question, so both facts are
+kept.</li>
+<li>Give precision with volume and analyst time. Two detections with the
+same precision can cost very different amounts for each find.</li>
+<li>Compare the record with a second source and move only the alerts on
+the wrong side of the line. Authorised tests keep their disposition;
+only their measurement class says "of concern". A recall estimate from a
+few known instances shows real misses, not the share of attacks you
+would catch.</li>
+<li><strong>Practical takeaway:</strong> measure one detection this week
+and write the result as counts first, percentages second, with the
+counting rule on the first line.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Remote Services: Remote Desktop Protocol (T1021.001)</em>,
+ATT&amp;CK v20.1, MITRE: <a
+href="https://attack.mitre.org/techniques/T1021/001/">https://attack.mitre.org/techniques/T1021/001/</a></li>
+<li><em>Aggregate functions</em>, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/aggregate-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/aggregate-functions</a></li>
+<li><em>Mathematical functions</em>, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/mathematical-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/mathematical-functions</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S08-L02.html">← S08-L02 — Validating a detection with a simulated attack</a><a href="S08-L04.html">S08-L04 — Tuning with evidence →</a></nav></main></body></html>

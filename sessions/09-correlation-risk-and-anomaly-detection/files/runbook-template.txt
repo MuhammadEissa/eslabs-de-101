@@ -1,0 +1,38 @@
+TRIAGE RUNBOOK (DE 101 Session 09 lab)
+
+Fill in every part. Keep the whole runbook to about two pages (600 to 900 words).
+Every step needs three things: the question, the place to look, and what to do with each answer.
+Write for an analyst who has never seen this detection. Name sources and roles, not people.
+
+Title:
+Owner / version / review date:
+
+1. PURPOSE
+   What the alert is about, in one or two sentences, and what it does not prove:
+
+2. WHAT THE ALERT CARRIES
+   Each field, and what it means:
+
+3. FIRST STEPS (in order, quickest and most decisive first)
+   Step 1. Question:
+           Where to look:
+           If the answer is ... then:
+           If the answer is ... then:
+   Step 2. (repeat as needed)
+
+4. QUESTIONS FOR EACH CONTRIBUTING DETECTION
+   GMB-DET-061. Question / where to look / what each answer means:
+   GMB-DET-062. Question / where to look / what each answer means:
+   GMB-DET-063. Question / where to look / what each answer means:
+   GMB-DET-064. Question / where to look / what each answer means:
+
+5. DECISIONS
+   Escalate now when:
+   Contain: who may order it, who does it, and how:
+   Close as harmless only when:
+
+6. RECORD
+   What the analyst writes down, and what goes back to the detection's owner:
+
+7. IF ANOTHER ALERT ARRIVES
+   For a user or host that is already under investigation:

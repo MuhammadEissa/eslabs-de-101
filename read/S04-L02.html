@@ -1,0 +1,497 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S04-L02 — Raw search, data models and search cost | DE 101</title><meta name="description" content="Session 04: Writing Detection Logic in SPL"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/04-writing-detection-logic-in-spl/S04-L02-raw-search-data-models-and-search-cost.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Writing Detection Logic in SPL</p><h1>S04-L02 — Raw search, data models and search cost</h1><h2 id="overview">Overview</h2>
+<p>A detection runs every few minutes for as long as it is in
+production, so its cost is paid thousands of times. A search that takes
+a minute by hand can quietly consume a search head's capacity once it is
+scheduled, delay other searches and, in the worst case, still be running
+when its next run is due. This lesson shows you where the cost of a
+search comes from, how to estimate it before you schedule it, and when
+to read accelerated data models instead of raw events.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S04-O2</strong> Choose between raw search and
+accelerated data models, and estimate a search's cost</li>
+</ul>
+<h2 id="1-where-the-cost-of-a-search-comes-from">1. Where the cost of a
+search comes from</h2>
+<p><strong>Search cost</strong> is the work a search makes the platform
+do: the events it reads from disk, the processing each command applies,
+and the memory it holds, multiplied by how often it runs. For a
+scheduled detection, the cost that matters is the cost per day, not the
+cost of one run.</p>
+<p>Five things drive most of it:</p>
+<ol type="1">
+<li><strong>The time range.</strong> A search can only read events
+inside its range, so the range is the first limit on how much it reads.
+A detection that runs every 10 minutes over the last 24 hours reads each
+event 144 times.</li>
+<li><strong>How narrowly it selects.</strong> An index and a source type
+at the start of the search mean only that data is read. Splunk's Search
+Manual puts it simply: "The more specific your search terms are, the
+more efficient your search is."</li>
+<li><strong>Wildcards.</strong> The same page says "Avoid using
+wildcards at the beginning of search terms" because "Prefix wildcards
+might cause performance issues".</li>
+<li><strong>Expensive commands.</strong> Some commands hold everything
+in memory or must see every result before passing anything on. Splunk
+notes that <code>distinct_count</code> "requires far more memory than
+the <code>count</code> function", that <code>values</code> "can consume
+a lot of memory", and that <code>sort 0</code> "might have a negative
+impact" on performance.</li>
+<li><strong>How often it runs.</strong> Running every minute instead of
+every 10 minutes multiplies the number of runs by ten, even if each run
+reads only the new data.</li>
+</ol>
+<h3 id="measuring-cost-the-search-job-inspector">Measuring cost: the
+Search Job Inspector</h3>
+<p>When you run a search, Splunk's <strong>Search Job Inspector</strong>
+shows how the job spent its time. Its "Execution costs" section "lists
+information about the components of the search", and its job properties
+include four numbers worth learning by name. In Splunk's own
+definitions:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>scanCount</code></td>
+<td>"The number of events that are scanned or read off disk."</td>
+</tr>
+<tr class="even">
+<td><code>eventCount</code></td>
+<td>"The number of events returned by the search."</td>
+</tr>
+<tr class="odd">
+<td><code>resultCount</code></td>
+<td>"The total number of results returned by the search."</td>
+</tr>
+<tr class="even">
+<td><code>runDuration</code></td>
+<td>"Time in seconds that the search took to complete."</td>
+</tr>
+</tbody>
+</table></div>
+<p>The gap between <code>scanCount</code> and <code>eventCount</code>
+tells you how much the search read in order to find what it kept. A
+detection that scans ten million events to keep twelve is a candidate
+for a narrower filter or a data model. Splunk's page also gives a rule
+of thumb for good performance: the "<code>scanCount</code>/second event
+rate should hover between 10k and 20k events per second". That is a
+guide to what is typical, not a guarantee for your hardware.</p>
+<h2 id="2-estimating-cost-before-you-schedule">2. Estimating cost before
+you schedule</h2>
+<p>You cannot measure a detection you have not run, but you can estimate
+it with arithmetic, and you should, before you ask for it to be
+scheduled. The method has four steps.</p>
+<ol type="1">
+<li><strong>Estimate the volume read per run.</strong> Events per hour
+in the indexes and source types the search selects, multiplied by the
+hours in its time range.</li>
+<li><strong>Multiply by runs per day.</strong> A 10-minute schedule is
+144 runs a day; hourly is 24.</li>
+<li><strong>Compare the run time with the schedule.</strong> At Splunk's
+rule-of-thumb rate, how long would one run take? It must finish well
+before the next run starts.</li>
+<li><strong>Look for overlap.</strong> If the time range is longer than
+the schedule interval, each event is read more than once, and each alert
+can fire more than once unless the logic or the alert settings prevent
+it.</li>
+</ol>
+<h3 id="a-worked-estimate">A worked estimate</h3>
+<p>Suppose, for illustration, that Gulf Meridian Bank's full Sysmon
+process-creation data is 40 million events a day (the course files hold
+a small sample, about 2,300). A colleague proposes a detection that runs
+every 10 minutes over the last 24 hours.</p>
+<ul>
+<li>Events read per run: about 40 million.</li>
+<li>Runs per day: 144, so about 5.8 billion events read per day.</li>
+<li>Time per run at 15,000 events a second: about 2,700 seconds, or 45
+minutes.</li>
+</ul>
+<p>The search would take far longer than its own 10-minute schedule, so
+runs would pile up. The fix is not a faster server. Either the range
+matches the schedule (every 10 minutes over the last 10 minutes reads
+each event about once, around 280,000 events and well under a minute per
+run), or the detection reads a summary instead of raw events, which is
+what data models are for. If the logic genuinely needs 24 hours of
+history, as a first-seen detection does, keep that history in a lookup
+or a summary rather than re-reading it every run.</p>
+<p>The estimate is rough, and it should be. Its job is to catch a design
+that is wrong by a factor of ten or a hundred before it reaches
+production. Once the search exists, the Job Inspector gives the real
+numbers, and those numbers go into the detection's documentation.</p>
+<h2 id="3-data-models-and-acceleration">3. Data models and
+acceleration</h2>
+<p>Session 01 introduced the <strong>Common Information Model
+(CIM)</strong>: Splunk's shared set of data models and field names that
+lets searches work across different log sources. A <strong>data
+model</strong> is a named, structured set of datasets and fields defined
+over events, so that a search can ask for "authentication events" and
+their <code>user</code>, <code>src</code> and <code>dest</code> fields
+without knowing which product logged them. CIM 8.9.0, at the time of
+writing (Dec 2026), includes the datasets this session uses:</p>
+<ul>
+<li><strong>Authentication</strong>, with fields such as
+<code>action</code> (prescribed values <code>success</code>,
+<code>failure</code>, <code>pending</code>, <code>error</code>),
+<code>app</code>, <code>src</code>, <code>dest</code>, <code>user</code>
+and <code>signature_id</code>.</li>
+<li><strong>Endpoint</strong>, whose <strong>Processes</strong> dataset
+has <code>process</code>, <code>process_name</code>,
+<code>parent_process</code>, <code>parent_process_name</code>,
+<code>user</code>, <code>dest</code> and <code>process_id</code>, and
+whose <strong>Services</strong> dataset has <code>service</code>,
+<code>service_name</code>, <code>service_path</code>,
+<code>start_mode</code>, <code>status</code> and <code>dest</code>.</li>
+</ul>
+<p>A data model on its own does not make searches faster; it is a
+consistent view over raw events. <strong>Data model
+acceleration</strong> does. Splunk describes it as "a tool that you can
+use to speed up data models that represent extremely large datasets".
+The platform builds summaries of the data model's fields as time-series
+index (<code>.tsidx</code>) files, and "It's these <code>.tsidx</code>
+files that make up the high-performance analytics store". Five facts
+from Splunk's 10.9 documentation decide whether acceleration suits a
+detection:</p>
+<ul>
+<li><strong>Summaries cover a summary range</strong>, the period of time
+the summaries hold. "An accelerated data model's high-performance
+analytics store spans a summary range", and its coverage "cannot exceed
+the retention of its source indexes". A search that reaches back before
+the summary range is accelerated only for the part inside it.</li>
+<li><strong>Summaries are updated on a schedule.</strong> Splunk "runs
+scheduled searches on a 5 minute interval to keep it updated". The
+newest events may not be summarised yet when a detection runs.</li>
+<li><strong>Unsummarised time falls back to raw data, if it is still
+there.</strong> A search that covers both summarised and unsummarised
+time uses the summary for the covered part and, in Splunk's words,
+"searches source <code>_raw</code> data for the remainder, provided that
+source data is still searchable".</li>
+<li><strong>Summaries cost storage.</strong> Splunk warns that
+"summaries can take up a significant amount of space", so teams
+accelerate only the models their searches use.</li>
+<li><strong>Sharing is required.</strong> "You can only accelerate data
+models that you have shared to all users of an app".</li>
+</ul>
+<h3 id="reading-summaries-with-tstats">Reading summaries with
+tstats</h3>
+<p>The <code>tstats</code> command reads those summaries. Its reference
+page says it "performs statistical queries on indexed fields in tsidx
+files", and that "The indexed fields can be from indexed data or
+accelerated data models". Because "it searches on index-time fields
+instead of raw events, the <code>tstats</code> command is faster than
+the <code>stats</code> command".</p>
+<p>Its shape is a <code>stats</code>-like command that starts the
+search:</p>
+<pre class="spl"><code>| tstats count from datamodel=Authentication.Authentication by Authentication.action Authentication.user Authentication.src
+| where &#39;Authentication.action&#39;=&quot;failure&quot;</code></pre>
+<p>Three details matter:</p>
+<ul>
+<li><strong>The data model and dataset are named together</strong>, as
+<code>FROM datamodel=&lt;data_model_name&gt;.&lt;root_dataset_name&gt;</code>.</li>
+<li><strong>Fields carry the dataset name</strong>, such as
+<code>Authentication.user</code>, in Splunk's own examples. In
+<code>where</code>, a field name containing a dot is wrapped in single
+quotes.</li>
+<li><strong><code>summariesonly</code> controls the fallback.</strong>
+"When <code>summariesonly</code> is set to <code>true</code>, the
+<code>tstats</code> search returns results only from summarized data."
+The default is <code>false</code>. Setting it to <code>true</code> makes
+the search predictable in cost, but it can miss events that are not
+summarised yet, so a detection that uses it has a blind spot of up to
+the summary delay.</li>
+</ul>
+<p><code>tstats</code> also has a <code>WHERE</code> clause, which would
+filter earlier and more cheaply. Its reference says that clause "can
+contain only indexed fields" and that "Fields that are extracted at
+search time are not supported". Check how your data model's fields are
+treated before relying on a <code>WHERE</code> clause; the examples in
+this lesson filter afterwards with <code>where</code>, which is always
+allowed.</p>
+<p>Whether data model acceleration is available depends on your Splunk
+edition and licence. Check the licence page for the edition you use; the
+course labs do not need it.</p>
+<h2 id="4-choosing-raw-search-or-a-data-model">4. Choosing raw search or
+a data model</h2>
+<p>A <strong>raw search</strong> reads the indexed events themselves,
+with any field they contain, rather than a summary. Neither it nor a
+data model search is always right. The choice depends on what the
+detection needs.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Consideration</th>
+<th>Raw search</th>
+<th>Accelerated data model</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Fields available</td>
+<td>Any field in the event, including ones you extract at search
+time</td>
+<td>Only the fields the data model defines</td>
+</tr>
+<tr class="even">
+<td>Freshness</td>
+<td>Sees events as soon as they are indexed</td>
+<td>Summaries lag by up to the update interval unless the search falls
+back to raw data</td>
+</tr>
+<tr class="odd">
+<td>Cost per run</td>
+<td>Grows with the raw volume and time range</td>
+<td>Much lower for large volumes and long ranges</td>
+</tr>
+<tr class="even">
+<td>Portability across sources</td>
+<td>Tied to one source's field names</td>
+<td>Works for any source mapped to the model</td>
+</tr>
+<tr class="odd">
+<td>Set-up</td>
+<td>None beyond the data</td>
+<td>Source must be mapped to the model, and acceleration enabled and
+maintained</td>
+</tr>
+<tr class="even">
+<td>Typical use</td>
+<td>Specific detections on one source, rare fields, quick changes</td>
+<td>High-volume sources, long look-backs, detections shared across many
+sources</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three rules of thumb follow:</p>
+<ul>
+<li><strong>Use the data model when the volume or look-back is large and
+the fields you need are in the model.</strong> Authentication and
+process-creation detections across a whole estate are the classic
+cases.</li>
+<li><strong>Use raw search when you need a field the model does not
+have</strong>, or when the detection must see events within seconds of
+indexing. The course files, for example, are not mapped to the CIM at
+all; the lab reads them raw.</li>
+<li><strong>Write the logic so that it can move.</strong> Sigma helps
+here: the same rule can be converted to a raw search or to a data model
+search. SigmaHQ's Splunk backend lists a <code>data_model</code> output
+format that produces <code>tstats</code> queries, alongside plain
+SPL.</li>
+</ul>
+<p>A detection's documentation should say which it uses, and why: "raw
+search because <code>ParentCommandLine</code> is not in the Processes
+dataset" is a sentence a reviewer can check.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice an administrative tool being started by a user who is not in
+IT. At Gulf Meridian Bank, the remote desktop client
+(<code>mstsc.exe</code>), the Microsoft Management Console
+(<code>mmc.exe</code>) and Server Manager
+(<code>ServerManager.exe</code>) are used by IT support and
+administrator accounts. A teller or analyst starting one may be curious,
+may have been talked into it by a caller pretending to be the service
+desk, or may be an intruder using their account to explore. ATT&amp;CK
+v20.1 lists remote desktop use by an attacker under T1021.001 Remote
+Services: Remote Desktop Protocol.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Sysmon event 1 (process creation) in <code>gmb-sysmon</code>. Fields:
+<code>windows_event_code</code>, <code>Image</code> (full path of the
+started program), <code>User</code> (the account that started it, as
+<code>DOMAIN\name</code>), <code>host</code>,
+<code>timestamp_utc</code>. At the bank, IT staff accounts follow two
+naming conventions: <code>it.support</code> followed by a number for
+their everyday accounts, and <code>adm-</code> followed by a name for
+administrator accounts.</p>
+<h3 id="logic">Logic</h3>
+<p>The raw search keeps process starts of the three tools, then removes
+the IT support and administrator accounts, and summarises what is left
+by host and user.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:sysmon windows_event_code=1 (Image=&quot;*\\mstsc.exe&quot; OR Image=&quot;*\\mmc.exe&quot; OR Image=&quot;*\\ServerManager.exe&quot;)
+| eval user=lower(User)
+| where NOT (like(user, &quot;gmb_it.support%&quot;) OR like(user, &quot;gmb_adm-%&quot;))
+| stats count min(_time) as first_seen max(_time) as last_seen values(Image) as tools by host user</code></pre>
+<p>Two details deserve a sentence each. The <code>Image</code> filter
+needs leading wildcards because the path varies, which is exactly the
+costly kind; that is acceptable here only because the index, source type
+and event code have already narrowed the data. In <code>like()</code>,
+the underscore matches any single character, so
+<code>gmb_it.support%</code> matches <code>gmb\it.support01</code>
+without having to write a backslash inside the pattern.</p>
+<p>In an environment where Sysmon is mapped to the CIM Endpoint data
+model and the model is accelerated, the same detection reads the summary
+instead. The Processes dataset holds the file name on its own in
+<code>process_name</code>, so no leading wildcard is needed:</p>
+<pre class="spl"><code>| tstats count from datamodel=Endpoint.Processes by Processes.dest Processes.user Processes.process_name
+| eval tool=lower(&#39;Processes.process_name&#39;), user=lower(&#39;Processes.user&#39;)
+| where in(tool, &quot;mstsc.exe&quot;, &quot;mmc.exe&quot;, &quot;servermanager.exe&quot;) AND NOT (like(user, &quot;gmb_it.support%&quot;) OR like(user, &quot;gmb_adm-%&quot;))</code></pre>
+<p>This version assumes the mapping keeps the user as
+<code>DOMAIN\name</code>; check what your mapping produces before
+reusing the pattern.</p>
+<p>Applied to the course files (worked out from the CSV, not run in
+Splunk), the three tools were started 77 times on 11 hosts, every time
+by an IT support or administrator account, so the logic selects nothing.
+A detection that is silent on a normal day is what you want; it still
+has to be tested with a known event before release, which Session 08
+covers.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<pre class="yaml"><code>title: Administrative tool started by a user outside IT
+id: 6f2c8e41-9b3d-4a57-8c10-7d4e2f6a9b85
+status: experimental
+description: DE 101 S04 worked detection. Remote desktop client, MMC or Server Manager started by an account outside the bank&#39;s IT naming conventions.
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - &#39;\mstsc.exe&#39;
+            - &#39;\mmc.exe&#39;
+            - &#39;\ServerManager.exe&#39;
+    filter_it:
+        User|startswith:
+            - &#39;GMB\it.support&#39;
+            - &#39;GMB\adm-&#39;
+    condition: selection and not filter_it
+falsepositives:
+    - New IT staff whose accounts do not yet follow the naming conventions
+tags:
+    - attack.lateral-movement
+    - attack.t1021.001
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>The three tools.</strong> They are the administrative tools
+the bank's standard desktop build gives IT only. The list assumes the
+build; it is reviewed when the build changes.</li>
+<li><strong>The two naming conventions.</strong> They assume the joiner
+process enforces names, so every IT account starts with
+<code>it.support</code> or <code>adm-</code>. A list of IT accounts in a
+lookup is sturdier, and Lesson S04-L04 shows how.</li>
+<li><strong>Raw search rather than the data model.</strong> The course
+data is not mapped to the CIM, and the volume in the files is small. At
+production volume over the whole estate, the data model version is the
+cheaper choice.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Renamed or copied tools.</strong> A copy of
+<code>mstsc.exe</code> under another name does not match on the file
+name. Sysmon records the original file name in a field this dataset does
+not include.</li>
+<li><strong>Other remote tools.</strong> Third-party remote clients,
+PowerShell remoting and web consoles are not in the list.</li>
+<li><strong>IT accounts themselves.</strong> The exclusion trusts every
+IT account. An intruder using an administrator account is invisible to
+this detection and needs others.</li>
+<li><strong>Coverage.</strong> Sysmon must be installed and running; at
+the time of writing Microsoft lists it for Windows 11 and Windows Server
+2019 and later.</li>
+<li><strong>Summary delay.</strong> The data model version with
+<code>summariesonly=true</code> would miss starts not yet
+summarised.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>IT staff whose accounts were created outside the naming conventions,
+such as contractors.</li>
+<li>A trainer or a business user given temporary rights to manage a
+local certificate or printer.</li>
+<li>A service desk session in which an IT engineer types on a user's own
+logged-in desktop.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A detection runs every 5 minutes over the last 60 minutes. Roughly
+how many times is each event read per day, and what else goes wrong
+besides cost?</li>
+</ol>
+<p>Answer: Each event falls inside 12 consecutive runs, so it is read
+about 12 times. Unless the logic or alert settings suppress repeats,
+each true positive can also raise up to 12 alerts.</p>
+<ol start="2" type="1">
+<li>Why can a <code>tstats</code> search with
+<code>summariesonly=true</code> miss an event that happened two minutes
+before the search ran?</li>
+</ol>
+<p>Answer: Summaries are built by scheduled searches on a 5-minute
+interval, so recent events may not be summarised yet. With
+<code>summariesonly=true</code> the search returns only summarised data
+and does not fall back to raw events for the unsummarised part.</p>
+<ol start="3" type="1">
+<li>A colleague wants to detect a specific
+<code>ParentCommandLine</code> pattern across all servers and proposes
+the CIM Processes data model for speed. What do you check first?</li>
+</ol>
+<p>Answer: Whether the data model has a field holding that value. The
+CIM 8.9 Processes dataset uses its own field names, such as
+<code>process</code> and <code>parent_process</code>, so check which of
+them your mapping fills with the parent's command line; if the detail is
+not in the model, the detection needs a raw search, narrowed by index,
+source type and time.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Common Information Model (CIM)</strong> — Splunk's shared
+set of data models and field names that lets searches work across
+different log sources.</li>
+<li><strong>Data model</strong> — A named, structured set of datasets
+and fields defined over events, such as the CIM Authentication model, so
+that searches can use consistent field names whatever product logged the
+event.</li>
+<li><strong>Data model acceleration</strong> — Splunk's building of
+summary files for a data model's fields over a summary range, so that
+searches over large volumes run against the summaries instead of raw
+events.</li>
+<li><strong>Raw search</strong> — A search that reads the indexed events
+themselves, with any field they contain, rather than a summary.</li>
+<li><strong>Search cost</strong> — The work a search makes the platform
+do (events read, processing and memory), multiplied by how often it
+runs.</li>
+<li><strong>Search Job Inspector</strong> — Splunk's view of a finished
+or running search job that shows its execution costs and properties such
+as <code>scanCount</code> and <code>runDuration</code>.</li>
+<li><strong>Summary range</strong> — The period of time that an
+accelerated data model's summaries cover.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A detection's cost is paid on every run: time range, narrow
+selection, wildcards, expensive commands and schedule frequency drive
+it.</li>
+<li>Estimate before scheduling: volume per run, runs per day, run time
+against the schedule interval, and overlap. Then measure with the Job
+Inspector's <code>scanCount</code>, <code>eventCount</code>,
+<code>resultCount</code> and <code>runDuration</code>.</li>
+<li>Accelerated data models trade fields and freshness for speed:
+summaries cover a summary range, update on a schedule, cost storage and
+need the source mapped to the model.</li>
+<li><code>tstats</code> reads summaries; <code>summariesonly=true</code>
+makes cost predictable at the price of missing unsummarised events.</li>
+<li><strong>Practical takeaway:</strong> record in each detection's
+documentation whether it reads raw data or a data model, why, and its
+measured cost per run.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Accelerate data models</em>, Splunk Enterprise 10.9 Knowledge
+Management Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/accelerate-data-models">https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-data-summaries-to-accelerate-searches/accelerate-data-models</a></li>
+<li><em>tstats</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/tstats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/tstats</a></li>
+<li><em>View search job properties</em>, Splunk Enterprise 10.9 Search
+Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/manage-jobs/view-search-job-properties">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/manage-jobs/view-search-job-properties</a></li>
+<li><em>Endpoint data model</em> (CIM 8.9), Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/endpoint">https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/endpoint</a></li>
+<li><em>Authentication data model</em> (CIM 8.9), Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/authentication">https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/authentication</a></li>
+<li><em>pySigma Splunk backend</em>, SigmaHQ: <a
+href="https://github.com/SigmaHQ/pySigma-backend-splunk">https://github.com/SigmaHQ/pySigma-backend-splunk</a></li>
+<li><em>Remote Desktop Protocol</em> (T1021.001), MITRE ATT&amp;CK
+v20.1, The MITRE Corporation: <a
+href="https://attack.mitre.org/techniques/T1021/001/">https://attack.mitre.org/techniques/T1021/001/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-L01.html">← S04-L01 — Core SPL patterns for detections</a><a href="S04-L03.html">S04-L03 — Logic errors that make detections miss or flood →</a></nav></main></body></html>

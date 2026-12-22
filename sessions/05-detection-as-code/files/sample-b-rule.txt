@@ -1,0 +1,26 @@
+title: Leaver login
+id: 8e2fa78e-0cf3-4f89-9a35-a26811702224
+status: stable
+description: Detects logon attempts by employees who have left the bank, except the service desk's checks and the SOC's own test account.
+author: Gulf Meridian Bank detection engineering (DE 101 review sample B)
+date: 2026-12-19
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4624
+            - 4625
+        TargetUserName|cased: 'Teller.dxb07'
+    filter_service_desk:
+        IpAddress|startswith: '10.20.1.'
+    filter_soc_test:
+        TargetUserName: 'soc.test01'
+    condition: selection and not filter_service_desk or filter_soc_test
+falsepositives:
+    - None
+tags:
+    - attack.credential-access
+    - attack.t1110
+level: critical

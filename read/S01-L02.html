@@ -1,0 +1,483 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S01-L02 — The detection lifecycle | DE 101</title><meta name="description" content="Session 01: Detection Engineering Fundamentals"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/01-detection-engineering-fundamentals/S01-L02-the-detection-lifecycle.md">View on GitHub</a></div></div><main><p class="ses">Session 01: Detection Engineering Fundamentals</p><h1>S01-L02 — The detection lifecycle</h1><h2 id="overview">Overview</h2>
+<p>Most bad detections are not badly written. They were never given a
+clear requirement, never checked against the data, never tested, or
+never looked at again after release. A lifecycle is the defence against
+all four. This lesson walks through the eight stages this course uses,
+from requirement to retirement, with the question each stage answers and
+the evidence it leaves behind, so that you can tell at a glance which
+stage an unhealthy detection skipped.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S01-O2</strong> Explain the detection lifecycle:
+requirement, data, logic, documentation, test, release, tune,
+retire</li>
+</ul>
+<h2 id="1-why-detections-need-a-lifecycle">1. Why detections need a
+lifecycle</h2>
+<p>Palantir's Incident Response Team published its Alerting and
+Detection Strategy (ADS) framework in 2017 after a familiar experience.
+Its README describes "a lack of rigor around the creation, development,
+and implementation of an alert", which "led to sub-optimal alerts going
+to production without documentation or peer-review". Over time some of
+those alerts "gained a reputation of being low-quality, which led to
+fatigue, alerting apathy" and extra engineering effort. The
+<strong>Alerting and Detection Strategy (ADS) framework</strong> is
+Palantir's open documentation template for detections, with nine
+sections that must be completed before a detection goes into production.
+Session 05 teaches it in full.</p>
+<p>Kyle Bailey's Detection Engineering Maturity Matrix describes the
+same problem from the other side. At its lowest level, a detection
+function has no defined workflow, "No backlog or prioritization of known
+gaps", and "Little or no active maintenance or monitoring of existing
+detection."</p>
+<p>Both point at the same cure: treat a detection as something with a
+life, and decide in advance what has to be true before it moves from one
+stage to the next. The <strong>detection lifecycle</strong> is the
+sequence of stages a detection passes through from the first statement
+of need to its retirement, each with a defined output. This course uses
+eight stages:</p>
+<ol type="1">
+<li>Requirement</li>
+<li>Data</li>
+<li>Logic</li>
+<li>Documentation</li>
+<li>Test</li>
+<li>Release</li>
+<li>Tune</li>
+<li>Retire</li>
+</ol>
+<p>This eight-stage list is the course's own model. Other teams draw the
+lifecycle with more stages, fewer stages or different names, and no
+standard defines one correct version. What matters is not the number of
+boxes but that each stage has a question, an output and someone who
+checks the output before the detection moves on.</p>
+<h2 id="2-the-lifecycle-at-a-glance">2. The lifecycle at a glance</h2>
+<pre class="text"><code>  1 REQUIREMENT --&gt; 2 DATA --&gt; 3 LOGIC --&gt; 4 DOCUMENTATION --&gt; 5 TEST --&gt; 6 RELEASE
+        ^              ^          ^                                          |
+        |              |          |                                          v
+        |              +----------+------ 7 TUNE &lt;------- alerts and feedback
+        |                                    |
+        +---- new or changed threat          v
+                                         8 RETIRE (when no longer needed or no longer able to work)</code></pre>
+<p><em>Course diagram.</em> The arrows back from Tune matter as much as
+the forward ones. Tuning often sends a detection back to its logic,
+sometimes back to its data, and occasionally reveals that the
+requirement itself was wrong.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Question it answers</th>
+<th>Output</th>
+<th>Gate before moving on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 Requirement</td>
+<td>What behaviour must we notice, where, and why?</td>
+<td>A written requirement with scope and expected response</td>
+<td>The SOC lead agrees it is worth building and has a priority</td>
+</tr>
+<tr class="even">
+<td>2 Data</td>
+<td>Does our data record that behaviour, from every system in
+scope?</td>
+<td>A data check: source, fields, coverage, gaps</td>
+<td>The data exists, or a logging change is raised and the requirement
+waits</td>
+</tr>
+<tr class="odd">
+<td>3 Logic</td>
+<td>What exactly do we search for?</td>
+<td>The query or rule, with an assumption for every constant</td>
+<td>It runs, and its results on historical data have been read</td>
+</tr>
+<tr class="even">
+<td>4 Documentation</td>
+<td>Can someone else triage and maintain this?</td>
+<td>Goal, strategy, blind spots, false positives, response</td>
+<td>A reviewer who did not write it understands it</td>
+</tr>
+<tr class="odd">
+<td>5 Test</td>
+<td>Does it fire on the behaviour and stay quiet on normal
+activity?</td>
+<td>Recorded test results that someone else can repeat</td>
+<td>True-positive test passes; expected noise is measured</td>
+</tr>
+<tr class="even">
+<td>6 Release</td>
+<td>How does it reach production safely?</td>
+<td>A reviewed change, a trial period, a rollback plan</td>
+<td>Review approved; trial results acceptable</td>
+</tr>
+<tr class="odd">
+<td>7 Tune</td>
+<td>Is it still working, and is its noise justified?</td>
+<td>Recorded exclusions with scope, reason and review date</td>
+<td>Each change is tested and does not remove true positives</td>
+</tr>
+<tr class="even">
+<td>8 Retire</td>
+<td>Is it still needed, and can it still work?</td>
+<td>A retirement record with the reason</td>
+<td>The owner and SOC lead agree; coverage impact is recorded</td>
+</tr>
+</tbody>
+</table></div>
+<p>The rest of this lesson takes each stage in turn, using one running
+example from Gulf Meridian Bank.</p>
+<h2 id="3-requirement-and-data">3. Requirement and data</h2>
+<h3 id="stage-1-requirement">Stage 1: requirement</h3>
+<p>A <strong>detection requirement</strong> is a written statement of
+the behaviour a detection must notice, the systems it covers, the data
+it needs and the response expected when it fires. It is written before
+any logic, in plain language, so that people who will never read the
+query can agree with it.</p>
+<p>At Gulf Meridian Bank, a post-incident review found that an attacker
+had installed a Windows service on a file server to keep access after a
+reboot. Nothing alerted. The detection engineer, Rana Saleh, writes this
+requirement:</p>
+<blockquote>
+<p>Notice when a new Windows service is installed on any Gulf Meridian
+Bank server and the service's program file is outside the Windows
+directory and the Program Files directories. Scope: all Windows servers,
+head office and data centre. Data needed: Windows service installation
+events from those servers. Expected response: the triage analyst
+confirms with the server owner whether the installation was a planned
+change; if not, escalate to incident response within 30 minutes.</p>
+</blockquote>
+<p>Notice what it contains and what it leaves out. It names a behaviour,
+not a tool: it does not say "detect the attacker's tool", which would
+stop working the moment the attacker renamed the file. It sets a scope
+the bank can check. It says what happens next, which forces a
+conversation with the triage team before anything is built. It names the
+data it needs in general terms (service installation events), but not a
+product, a query or a field name; those belong to later stages.</p>
+<p>The requirement also gets a priority. Session 02 teaches how to score
+priority from threat relevance, impact, data availability and effort.
+For now, note that a requirement without a priority competes with
+everything else in the backlog and usually loses.</p>
+<h3 id="stage-2-data">Stage 2: data</h3>
+<p>A requirement is a promise you can only keep if the data records the
+behaviour. The <strong>data source</strong> is the system or log that
+records the activity a detection needs, such as a Windows event log, an
+endpoint agent, a proxy or a cloud audit log. The data stage answers
+four questions:</p>
+<ol type="1">
+<li><strong>Which source records the behaviour?</strong> For service
+installation, Microsoft documents Windows Security event 4697, "A
+service was installed in the system". Its fields include
+<code>ServiceName</code>, <code>ServiceFileName</code>,
+<code>ServiceType</code>, <code>ServiceStartType</code>,
+<code>ServiceAccount</code> and <code>SubjectUserName</code>.</li>
+<li><strong>Is it switched on?</strong> Microsoft lists event 4697 under
+the audit subcategory Audit Security System Extension, a policy setting
+that, in Microsoft's description, "determines if audit events related to
+security system extensions are generated", and recommends Success
+auditing for it on domain controllers, member servers and workstations.
+A server whose audit policy does not enable that subcategory does not
+generate the event, and no detection can see it.</li>
+<li><strong>Does it reach the SIEM from every system in scope?</strong>
+Rana checks how many Windows servers sent any 4697 event in the last 30
+days, and compares that with the bank's server inventory.</li>
+<li><strong>Are the fields there and correct?</strong> She checks that
+<code>ServiceFileName</code> is populated and parsed as a single field,
+not split at a space in the path.</li>
+</ol>
+<p>Rana finds that the data centre servers send 4697 events but about
+forty head office servers, built from an older image, do not have the
+audit subcategory enabled. She has three honest options: build the
+detection for the data centre now and record head office as a blind
+spot; raise a logging change and wait; or do both. She does both, and
+writes the gap into the requirement so that nobody believes head office
+is covered. Session 03 teaches how to write that logging change
+request.</p>
+<p>A <strong>blind spot</strong> is a situation in which a detection
+will not fire even though the behaviour it targets is happening, because
+of missing data, an assumption in the logic or an evasion. The data
+stage is where most blind spots are first found, and the cheapest place
+to find them.</p>
+<h2 id="4-logic-and-documentation">4. Logic and documentation</h2>
+<h3 id="stage-3-logic">Stage 3: logic</h3>
+<p><strong>Detection logic</strong> is the query or rule that selects
+the events a detection should alert on. At this stage the requirement is
+translated into precise conditions against real field names. Rana's
+logic, in words:</p>
+<ul>
+<li>select Windows Security events with event ID 4697;</li>
+<li>where <code>ServiceFileName</code> does not begin with the Windows
+directory or either Program Files directory;</li>
+<li>for hosts in the bank's server list;</li>
+<li>report the host, <code>ServiceName</code>,
+<code>ServiceFileName</code>, <code>ServiceAccount</code> and
+<code>SubjectUserName</code>.</li>
+</ul>
+<p>Each constant has an assumption she writes down:</p>
+<ul>
+<li><strong>The directory list</strong> assumes that legitimate software
+at the bank installs services from the Windows or Program Files
+directories. Rana checks that by reading every 4697 event from the last
+90 days. She finds one exception: the backup agent installs its service
+from a folder on the D: drive. That becomes a documented exclusion,
+scoped to that exact path, rather than a reason to widen the directory
+list.</li>
+<li><strong>The server list</strong> assumes the asset inventory is
+current. If it is not, new servers are a blind spot. She notes it.</li>
+</ul>
+<p>Before moving on, she runs the logic against the last 30 days and
+reads every result. It returns four events, three of which are the
+backup agent before her exclusion, and one a software deployment that
+the change calendar confirms. That is the expected noise: low, explained
+and with a known response. Session 04 teaches how to write this logic in
+SPL, and Session 05 how to express it in Sigma.</p>
+<h3 id="stage-4-documentation">Stage 4: documentation</h3>
+<p><strong>Detection documentation</strong> is the written record that
+lets someone other than the author understand, triage and maintain a
+detection: at least its goal, how it works, its blind spots, its
+expected false positives and the response. It is written now, while the
+reasoning is fresh, not after release when the author has moved on.</p>
+<p>The test of good documentation is simple: could a triage analyst who
+has never seen the detection decide what to do with an alert at 03:00
+using only what is written? For Rana's detection that means stating, in
+a few lines each:</p>
+<ul>
+<li><strong>Goal:</strong> notice persistence through a new Windows
+service on servers.</li>
+<li><strong>How it works:</strong> event 4697 where the service program
+is outside the standard directories.</li>
+<li><strong>Blind spots:</strong> head office servers without the audit
+subcategory; services installed from inside the Windows directory;
+services created by modifying an existing service rather than installing
+a new one; servers missing from the inventory.</li>
+<li><strong>False positives:</strong> planned software installs from
+non-standard paths; check the change calendar.</li>
+<li><strong>Response:</strong> confirm with the server owner; escalate
+within 30 minutes if not a planned change.</li>
+</ul>
+<p>Writing the blind spots down is the most important line. An
+undocumented blind spot becomes an unknown gap; a documented one becomes
+a backlog item. The ADS framework, taught in Session 05, gives this a
+fuller structure with nine sections.</p>
+<h2 id="5-test-and-release">5. Test and release</h2>
+<h3 id="stage-5-test">Stage 5: test</h3>
+<p><strong>Detection testing</strong> is running a detection against
+known activity to show that it fires when the targeted behaviour occurs
+and does not fire on normal activity, and recording the result so that
+it can be repeated. Reading 30 days of history in stage 3 tells you
+about noise. It does not prove the detection fires on an attack, because
+there may have been no attack in those 30 days.</p>
+<p>Rana runs a test on a lab server: she installs a harmless service
+whose program file sits in a temporary folder, in the way the attacker
+did. She records what she did, the time, the host, and whether the
+detection fired. It does. She also installs a service from Program Files
+and confirms it does not fire. Both results go into the detection's
+record, so that anyone can rerun the same test after a future
+change.</p>
+<p>Two kinds of test are worth separating early, because Session 08
+builds on them. Testing the <strong>rule</strong> asks whether the logic
+is correct for the events it sees. Testing the <strong>pipeline</strong>
+asks whether the events reach the logic at all, from the systems that
+matter. A rule can pass every test in the lab and still see nothing in
+production because the production servers do not send the event.</p>
+<h3 id="stage-6-release">Stage 6: release</h3>
+<p><strong>Release</strong> is the controlled move of a detection into
+production: review by someone other than the author, a monitored trial
+period, and a plan for rolling it back. At Gulf Meridian Bank, release
+has three steps:</p>
+<ol type="1">
+<li><strong>Review.</strong> A colleague checks the detection against
+the team's checklist: requirement linked, constants explained, blind
+spots and false positives written, test recorded.</li>
+<li><strong>Trial.</strong> The detection runs for two weeks, raising
+alerts into a review queue that the detection engineer reads, not into
+the analysts' main queue. If it is noisier than expected, it goes back
+to stage 3 before anyone is paged.</li>
+<li><strong>Production.</strong> After the trial, it raises alerts for
+the triage team at its agreed severity. The change is recorded with its
+date, so that if alert volume jumps or the SIEM slows down, everyone can
+see what changed.</li>
+</ol>
+<p>A <strong>rollback</strong> is the step that returns the system to
+its previous state if a release causes harm; for a detection, usually
+disabling it or restoring the previous version. Planning it before
+release, not during an incident, is the point. Session 05 covers release
+in a detection-as-code workflow.</p>
+<h2 id="6-tune-and-retire">6. Tune and retire</h2>
+<h3 id="stage-7-tune">Stage 7: tune</h3>
+<p><strong>Tuning</strong> is changing a detection after release, based
+on evidence from its alerts, to reduce false positives or close blind
+spots without losing the true positives it exists to catch. It is the
+longest stage of a detection's life and the one most often done badly,
+because the pressure to tune comes from tired analysts and the easiest
+change is the widest exclusion.</p>
+<p>An <strong>exclusion</strong> is a condition added to a detection so
+that it does not alert on specific, known-benign activity. A good
+exclusion has three properties:</p>
+<ul>
+<li><strong>A narrow scope.</strong> Exclude the backup agent's exact
+service path on the hosts where it runs, not every service on those
+hosts, and not the whole D: drive.</li>
+<li><strong>A recorded reason.</strong> "Backup agent service, confirmed
+with the infrastructure team on 2 December 2026."</li>
+<li><strong>A review date.</strong> Software changes; an exclusion that
+was right last year may now hide an attacker who has learned to use the
+same path.</li>
+</ul>
+<p>Tuning is also how blind spots get closed. Once the head office
+logging change is done, the detection's scope is widened and the blind
+spot removed from its documentation. If an incident later shows that
+attackers modified an existing service rather than installing a new one,
+that is a new requirement, and the cycle starts again at stage 1.</p>
+<p>Tuning includes noticing when a detection goes quiet. A detection
+that raised one or two alerts a month and then raises none for two
+months has either become perfect or stopped working. The second is more
+likely. A <strong>silent failure</strong> is a detection that stops
+working, because its data stopped arriving, a field changed or the logic
+broke, without raising any error, so it appears healthy while detecting
+nothing. The tune stage includes checking for it. Session 08 teaches
+health checks that catch it automatically.</p>
+<h3 id="stage-8-retire">Stage 8: retire</h3>
+<p><strong>Retirement</strong> is the deliberate removal of a detection
+from production, with a recorded reason, because it is no longer needed,
+no longer able to work, or replaced by a better one. Teams that never
+retire anything end up with hundreds of detections nobody understands,
+some of which have not fired in years.</p>
+<p>Good reasons to retire a detection:</p>
+<ul>
+<li><strong>The threat or the system has gone.</strong> The detection
+watched a remote access product the bank decommissioned last year.</li>
+<li><strong>It has been replaced.</strong> A newer, broader detection
+catches everything this one does and more. Keeping both doubles the
+alerts for every true positive.</li>
+<li><strong>It can no longer work and will not be fixed.</strong> Its
+data source has been switched off for good.</li>
+</ul>
+<p>Bad reasons to retire a detection:</p>
+<ul>
+<li><strong>"It never fires."</strong> A detection for a rare, serious
+behaviour should rarely fire. Check that it still works with a test
+before deciding it is useless.</li>
+<li><strong>"It is too noisy."</strong> That is a tuning problem first.
+Retire only if tuning cannot make it useful.</li>
+</ul>
+<p>Retirement is recorded like any other change: the date, the reason,
+who agreed, and what coverage is lost. If the retired detection was the
+only one covering a behaviour, the gap goes on the backlog.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A Gulf Meridian Bank detection for new Windows services raised two
+or three alerts a month for a year, and none in the last ten weeks. The
+triage lead says "Good, it means nobody is installing anything odd."
+What should the detection's owner check, and at which stage of the
+lifecycle does this belong?</li>
+</ol>
+<p>Answer: The owner should check whether the detection is still
+receiving data: whether servers are still sending the event, whether the
+fields still parse, and whether a test still makes it fire. A sudden
+drop to zero is a possible silent failure. This belongs to the tune
+stage, which includes checking that a released detection still
+works.</p>
+<ol start="2" type="1">
+<li>An analyst proposes to stop a noisy detection firing by excluding
+every alert from the host group "IT-Admin-Servers". Why is that a weak
+exclusion, and what would a better one look like?</li>
+</ol>
+<p>Answer: Its scope is far too wide: it hides every future alert from
+those hosts, including an attacker who uses them. A better exclusion
+names the specific benign activity (for example one service path, or one
+service account doing one scheduled job), records the reason, and sets a
+review date.</p>
+<ol start="3" type="1">
+<li>Why does the lifecycle put a data stage before the logic stage,
+rather than writing the logic and then seeing what it finds?</li>
+</ol>
+<p>Answer: Because logic can only find what the data records. Checking
+the data first shows whether the behaviour is logged, switched on and
+collected from every system in scope. It finds blind spots before effort
+goes into logic, and stops a detection being released that cannot see
+part of its scope.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Alerting and Detection Strategy (ADS) framework</strong> —
+Palantir's open documentation template for detections, with nine
+sections that must be completed before a detection goes into
+production.</li>
+<li><strong>Blind spot</strong> — A situation in which a detection will
+not fire even though the behaviour it targets is happening, because of
+missing data, an assumption in the logic or an evasion.</li>
+<li><strong>Data source</strong> — The system or log that records the
+activity a detection needs, such as a Windows event log, an endpoint
+agent, a proxy or a cloud audit log.</li>
+<li><strong>Detection documentation</strong> — The written record that
+lets someone other than the author understand, triage and maintain a
+detection: at least its goal, how it works, its blind spots, its
+expected false positives and the response.</li>
+<li><strong>Detection lifecycle</strong> — The sequence of stages a
+detection passes through from the first statement of need to its
+retirement, each with a defined output; this course uses requirement,
+data, logic, documentation, test, release, tune and retire.</li>
+<li><strong>Detection logic</strong> — The query or rule that selects
+the events a detection should alert on.</li>
+<li><strong>Detection requirement</strong> — A written statement of the
+behaviour a detection must notice, the systems it covers, the data it
+needs and the response expected when it fires.</li>
+<li><strong>Detection testing</strong> — Running a detection against
+known activity to show that it fires on the targeted behaviour and not
+on normal activity, and recording the result so it can be repeated.</li>
+<li><strong>Exclusion</strong> — A condition added to a detection so
+that it does not alert on specific, known-benign activity; it should
+have a narrow scope, a recorded reason and a review date.</li>
+<li><strong>Release</strong> — The controlled move of a detection into
+production: review by someone other than the author, a monitored trial
+period and a rollback plan.</li>
+<li><strong>Retirement</strong> — The deliberate removal of a detection
+from production, with a recorded reason, because it is no longer needed,
+no longer able to work, or replaced.</li>
+<li><strong>Rollback</strong> — The step that returns a system to its
+previous state if a release causes harm; for a detection, usually
+disabling it or restoring the previous version.</li>
+<li><strong>Silent failure</strong> — A detection that stops working,
+because its data stopped arriving, a field changed or the logic broke,
+without raising any error, so it appears healthy while detecting
+nothing.</li>
+<li><strong>Tuning</strong> — Changing a detection after release, based
+on evidence from its alerts, to reduce false positives or close blind
+spots without losing the true positives it exists to catch.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>The course's lifecycle has eight stages: requirement, data, logic,
+documentation, test, release, tune and retire. Each has a question, an
+output and a gate.</li>
+<li>Requirements name a behaviour, a scope, the data needed and a
+response, never a product, a query or a field name. The data stage
+checks the behaviour is logged, enabled, collected and parsed before any
+logic is written.</li>
+<li>Documentation and testing are part of building the detection, not
+extras after it. Release includes review, a trial period and a rollback
+plan.</li>
+<li>Tuning is evidence-based and narrow, and includes checking for
+silent failure. Retirement is a recorded decision, not neglect.</li>
+<li><strong>Practical takeaway:</strong> when a detection misbehaves,
+ask which stage it skipped. Noisy detections usually skipped testing or
+were tuned badly; silent ones were never checked after release;
+confusing ones were never documented.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Alerting and Detection Strategy Framework</em>, 2017, Palantir
+Technologies (GitHub): <a
+href="https://github.com/palantir/alerting-detection-strategy-framework">https://github.com/palantir/alerting-detection-strategy-framework</a></li>
+<li>Kyle Bailey, <em>Detection Engineering Maturity Matrix</em>, 2021,
+updated 2022: <a
+href="https://detectionengineering.io">https://detectionengineering.io</a></li>
+<li><em>Audit Security System Extension</em>, Microsoft Learn (Windows
+security auditing reference): <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/audit-security-system-extension">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/audit-security-system-extension</a></li>
+<li><em>4697(S): A service was installed in the system</em>, Microsoft
+Learn (Windows security auditing reference): <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S01-L01.html">← S01-L01 — What a detection engineer does</a><a href="S01-L03.html">S01-L03 — Indicators, behaviours and the Pyramid of Pain →</a></nav></main></body></html>

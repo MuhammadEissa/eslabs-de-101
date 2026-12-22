@@ -1,0 +1,795 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S05-L01 — Writing Sigma rules and what converts | DE 101</title><meta name="description" content="Session 05: Detection as Code"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/05-detection-as-code/S05-L01-writing-sigma-rules-and-what-converts.md">View on GitHub</a></div></div><main><p class="ses">Session 05: Detection as Code</p><h1>S05-L01 — Writing Sigma rules and what converts</h1><h2 id="overview">Overview</h2>
+<p>A detection that lives only inside one SIEM's search screen is hard
+to review, hard to move and easy to lose. Writing it as a Sigma rule
+turns it into a text file that anyone can read, compare and convert.
+This lesson takes you through the Sigma rule format field by field, then
+through what a converter does with a rule, so that you can tell which
+parts of your rule will come out of conversion meaning what you wrote
+and which parts you must test on your own SIEM.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S05-O1</strong> Write a rule in Sigma and explain what
+converts cleanly to a SIEM query and what does not</li>
+</ul>
+<h2 id="1-detection-as-code">1. Detection as code</h2>
+<p>Session 04 wrote every detection twice: in SPL, which runs in Splunk,
+and as a Sigma rule. This session is about the second form and what it
+makes possible.</p>
+<p><strong>Detection as code</strong> is the course's name for managing
+detections the way software teams manage source code: each detection is
+a text file kept under version control, every change is reviewed by
+someone other than its author, automated checks run before a change is
+accepted, and changes reach production through a planned release that
+can be rolled back. The definition is this course's, not a
+standard's.</p>
+<p>Each part of that definition is one lesson in this session:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Practice</th>
+<th>What it gives the detection</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A portable rule format</td>
+<td>A file that can be read without the SIEM and converted for more than
+one</td>
+<td>S05-L01 (this lesson)</td>
+</tr>
+<tr class="even">
+<td>Structured documentation beside the rule</td>
+<td>An analyst can triage and maintain it without the author</td>
+<td>S05-L02</td>
+</tr>
+<tr class="odd">
+<td>Version control and review</td>
+<td>Every change is recorded, explained and checked by a second
+person</td>
+<td>S05-L03</td>
+</tr>
+<tr class="even">
+<td>Automated checks</td>
+<td>Broken syntax, missing metadata and failed tests are caught before
+release</td>
+<td>S05-L04</td>
+</tr>
+<tr class="odd">
+<td>Planned release</td>
+<td>The change reaches production in stages, with a way back</td>
+<td>S05-L05</td>
+</tr>
+</tbody>
+</table></div>
+<p>None of these needs a particular product; the lab practises them with
+a text editor and a spreadsheet.</p>
+<p>Recall from Session 01 that <strong>Sigma</strong> is a
+vendor-neutral, open format for writing detection rules that can be
+converted into the query language of many SIEMs. At the time of writing
+(Dec 2026) the current specification is <strong>Sigma v2.1.0</strong>,
+released on 2 August 2025, and it is in the public domain. The
+specification is in three main documents in SigmaHQ's specification
+repository: the rules specification, the correlation rules specification
+and the filters specification, with appendices for modifiers, tags and
+the default taxonomy.</p>
+<h2 id="2-the-parts-of-a-sigma-rule">2. The parts of a Sigma rule</h2>
+<p>A Sigma rule is a YAML document: a set of <code>key: value</code>
+lines, with indentation showing what belongs to what. Only three parts
+are mandatory: <code>title</code>, <code>logsource</code> and
+<code>detection</code>, and <code>detection</code> must contain a
+<code>condition</code>. Everything else is optional in the
+specification. A team that runs its detections as code usually makes
+several optional fields compulsory for itself, as Lesson S05-L04
+shows.</p>
+<p>The specification asks for these conventions so that rules stay
+interoperable: UTF-8, line feeds, "Indentation of 4 spaces", lower-case
+keys, single quotes around string values, and no quotes around numbers.
+Rule files are named in lower case with underscores and the
+<code>.yml</code> extension. This course ships rules as
+<code>.txt</code> files only because the learning platform does not
+accept YAML downloads.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Mandatory?</th>
+<th>What the specification says it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>title</code></td>
+<td>yes</td>
+<td>A brief title of what the rule is "supposed to detect (max. 256
+characters)"</td>
+</tr>
+<tr class="even">
+<td><code>id</code></td>
+<td>no</td>
+<td>A globally unique identifier: "randomly generated UUIDs (version
+4)"</td>
+</tr>
+<tr class="odd">
+<td><code>name</code></td>
+<td>no</td>
+<td>A unique human-readable name that a correlation rule can use instead
+of the <code>id</code></td>
+</tr>
+<tr class="even">
+<td><code>related</code></td>
+<td>no</td>
+<td>Links to other rules' ids, with a type such as <code>derived</code>
+or <code>obsolete</code></td>
+</tr>
+<tr class="odd">
+<td><code>status</code></td>
+<td>no</td>
+<td>One of <code>stable</code>, <code>test</code>,
+<code>experimental</code>, <code>deprecated</code>,
+<code>unsupported</code></td>
+</tr>
+<tr class="even">
+<td><code>description</code></td>
+<td>no</td>
+<td>What the rule detects, short and accurate</td>
+</tr>
+<tr class="odd">
+<td><code>references</code>, <code>author</code>, <code>date</code>,
+<code>modified</code></td>
+<td>no</td>
+<td>Sources, creator, creation date and last change date, dates written
+<code>YYYY-MM-DD</code></td>
+</tr>
+<tr class="even">
+<td><code>logsource</code></td>
+<td>yes</td>
+<td>Which log data the rule applies to: <code>category</code>,
+<code>product</code>, <code>service</code>, optionally
+<code>definition</code></td>
+</tr>
+<tr class="odd">
+<td><code>detection</code></td>
+<td>yes</td>
+<td>Named searches and the <code>condition</code> that combines
+them</td>
+</tr>
+<tr class="even">
+<td><code>fields</code></td>
+<td>no</td>
+<td>Fields worth showing to the analyst</td>
+</tr>
+<tr class="odd">
+<td><code>falsepositives</code></td>
+<td>no</td>
+<td>"A list of known false positives that may occur"</td>
+</tr>
+<tr class="even">
+<td><code>level</code></td>
+<td>no</td>
+<td>One of <code>informational</code>, <code>low</code>,
+<code>medium</code>, <code>high</code>, <code>critical</code></td>
+</tr>
+<tr class="odd">
+<td><code>tags</code></td>
+<td>no</td>
+<td>Namespaced labels such as <code>attack.t1110.003</code> and
+<code>attack.credential-access</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Three of these fields are easy to get subtly wrong.</p>
+<p><strong><code>id</code>.</strong> The specification says to give a
+rule a new id after a major change, such as "a different rule logic",
+and to use <code>related</code> to point back to the old one. A copied
+rule that keeps its parent's id breaks every tool that tracks rules by
+id.</p>
+<p><strong><code>status</code>.</strong> <code>experimental</code> is
+described as a rule that "could lead to false positives results or be
+noisy"; <code>stable</code> as one that "may be used in production
+systems or dashboards". The status is a statement about the rule's
+maturity, so it should change when the evidence changes, not stay at
+whatever the author typed on day one.</p>
+<p><strong><code>logsource</code>.</strong> It does not name an index or
+a file. It names a kind of data, and conversion tools translate it into
+something concrete for each environment. <code>category</code> groups
+logs by type (for example <code>process_creation</code>),
+<code>product</code> names the system (<code>windows</code>) and
+<code>service</code> names a subset (the specification's example is "the
+"Security" Eventlog on Windows systems", written
+<code>service: security</code>). The <code>definition</code> key is free
+text for a human reader and, in the specification's words, "is not
+automatically evaluated by the converters". If your rule needs a setting
+switched on, such as command-line logging, say so there.</p>
+<h2 id="3-the-detection-section-and-the-condition">3. The detection
+section and the condition</h2>
+<p>The <code>detection</code> section holds one or more <strong>search
+identifiers</strong>: named blocks such as <code>selection</code>,
+<code>selection_image</code> or <code>filter_agent</code>, each
+describing a set of events, and a <code>condition</code> that combines
+them by name.</p>
+<p>Inside a search identifier, the specification's rules are short:</p>
+<ul>
+<li>A <strong>map</strong> (several <code>field: value</code> lines)
+means AND: every line must match.</li>
+<li>A <strong>list</strong> of values under one field means OR: any
+value may match.</li>
+<li>"All values are treated as case-insensitive strings", unless the
+<code>cased</code> modifier is used.</li>
+<li><code>*</code> and <code>?</code> are wildcards; a backslash before
+a wildcard escapes it. A plain backslash not followed by a wildcard can
+be written once, so a Windows path is written as it appears, for example
+<code>'C:\Windows\'</code>.</li>
+<li>"Regular expressions are case-sensitive by default."</li>
+<li>Field names: "For fields with existing field-mappings, use the
+mapped field name." Otherwise, "For new or rarely used fields, use them
+as they appear in the log source and strip all spaces." For Windows
+event logs that means the names in the event's details view, such as
+<code>TargetUserName</code> or <code>ServiceFileName</code>.</li>
+</ul>
+<p><strong>Value modifiers</strong> change how a value is matched. They
+are written after the field name with a pipe, and can be chained:
+<code>Image|endswith</code>, <code>CommandLine|re|i</code>,
+<code>CommandLine|windash|contains</code>. The modifiers appendix lists,
+among others:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Modifier</th>
+<th>Effect, as the appendix defines it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>contains</code>, <code>startswith</code>,
+<code>endswith</code></td>
+<td>The value is matched anywhere, at the start, or at the end of the
+field</td>
+</tr>
+<tr class="even">
+<td><code>all</code></td>
+<td>A list of values is joined with AND instead of OR</td>
+</tr>
+<tr class="odd">
+<td><code>exists</code></td>
+<td>The field is present (or absent), whatever its value</td>
+</tr>
+<tr class="even">
+<td><code>cased</code></td>
+<td>Values are matched case-sensitively</td>
+</tr>
+<tr class="odd">
+<td><code>re</code> with <code>i</code>, <code>m</code>,
+<code>s</code></td>
+<td>The value is a regular expression; <code>i</code> makes it
+case-insensitive</td>
+</tr>
+<tr class="even">
+<td><code>windash</code></td>
+<td>Generates every permutation of <code>-</code>, <code>/</code> and
+three dash characters, for command-line flags</td>
+</tr>
+<tr class="odd">
+<td><code>base64</code>, <code>base64offset</code>, <code>utf16le</code>
+(alias <code>wide</code>)</td>
+<td>Encode the value before matching</td>
+</tr>
+<tr class="even">
+<td><code>gt</code>, <code>gte</code>, <code>lt</code>,
+<code>lte</code></td>
+<td>Numeric comparisons</td>
+</tr>
+<tr class="odd">
+<td><code>minute</code>, <code>hour</code>, <code>day</code> and
+others</td>
+<td>Extract part of a date value</td>
+</tr>
+<tr class="even">
+<td><code>expand</code></td>
+<td>Treat the value as a placeholder to be filled at conversion
+time</td>
+</tr>
+</tbody>
+</table></div>
+<p>For <code>re</code>, the appendix defines a limited PCRE flavour:
+<code>.</code>, <code>^</code>, <code>$</code>, <code>*</code>,
+<code>+</code>, <code>?</code>, <code>{n,m}</code>, character classes,
+<code>|</code> and <code>()</code>. "Other metacharacters are
+<strong>unsupported</strong> and can not be used." So <code>\s</code>
+for "any whitespace", common in SIEM searches, is not part of Sigma's
+regular expression flavour; write a space or a character class
+instead.</p>
+<p>The <strong>condition</strong> combines search identifiers with
+<code>and</code>, <code>or</code>, <code>not</code>, brackets, and the
+forms <code>1 of selection*</code> and <code>all of selection*</code>,
+which apply to every identifier whose name matches the pattern. Its
+precedence, from least to most binding, is <code>or</code>,
+<code>and</code>, <code>not</code>, <code>x of</code>, brackets, so
+<code>selection and not filter_a or filter_b</code> may not mean what it
+seems to say on first reading. Use brackets whenever you mix
+<code>and</code> and <code>or</code>. The specification discourages
+<code>all of them</code>, because it stops a downstream user from adding
+a filter that the condition would then also require.</p>
+<p><strong>Empty and missing values.</strong> An empty value is written
+<code>''</code> and a missing value <code>null</code>, but the
+specification warns that their application "depends on the target SIEM
+system". If your logic depends on a field being empty or missing, that
+is a part of the rule you must test after conversion.</p>
+<p><strong>Placeholders</strong> are values that get their meaning at
+conversion time, such as a list of leavers or the names of the jump
+servers. They are only treated as placeholders when the value carries
+the <code>expand</code> modifier, as Session 04's leaver rule did with
+<code>%leaver_accounts%</code>. The specification is strict: "If the
+tool isn't able to handle placeholders, it must reject the rule."</p>
+<h2 id="4-correlation-rules">4. Correlation rules</h2>
+<p>Session 04 introduced the <strong>correlation rule</strong>: a Sigma
+rule, defined in its own specification, that counts or relates the
+events matched by other rules, grouped by chosen fields over a time
+span. The correlation specification lists four allowed values for a
+correlation's <code>type</code>: <code>event_count</code> (how many
+matching events per group), <code>value_count</code> (how many distinct
+values of a field per group), <code>temporal</code> (all of several
+rules match within the time span, in any order) and
+<code>temporal_ordered</code> (the same, in the order given). It also
+describes three further types, <code>value_sum</code>,
+<code>value_avg</code> and <code>value_percentile</code>, which this
+course does not use.</p>
+<p>Every correlation needs <code>rules</code> (the ids or names of the
+rules it builds on), <code>group-by</code>, a <code>timespan</code>
+written as a number and a lower-case letter (<code>30m</code>,
+<code>1h</code>, <code>1d</code>) and, for the counting types, a
+<code>condition</code> such as <code>gte: 10</code>. The documents of a
+multi-document file are separated by a line of three dashes.</p>
+<p>Two rules of the correlation specification matter when you write
+one:</p>
+<ul>
+<li>"Only the outermost correlation rule may define meta information
+such as status, level, date or anything else." The base rule that
+selects the events should carry its title, id or name, log source and
+detection, and leave status, level and tags to the correlation
+rule.</li>
+<li>For <code>temporal</code> correlations, the specification says the
+time frame "should not be restricted to boundaries if this is not
+required by the given backend", and its compatibility section expects a
+converter to warn when "Temporal relationships are only recognized
+within static time boundaries", because "This could cause false
+negatives." For the counting types, the specification's text does not
+say whether the window is fixed or follows each event; how a converter
+builds it is the converter's choice, as the worked detection below
+shows. Session 04's lesson on time windows showed why the difference
+matters.</li>
+</ul>
+<h2 id="5-what-a-converter-does">5. What a converter does</h2>
+<p>A Sigma rule does nothing until a tool reads it.
+<strong>Conversion</strong> is the step that turns a rule into a query
+in a target system's language. At the time of writing, SigmaHQ's tools
+for this are <strong>pySigma</strong>, a Python library (licence
+LGPL-2.1) that "parses and converts Sigma rules into queries", and
+<strong>sigma-cli</strong>, its command-line interface, invoked as
+<code>sigma</code>. The legacy converter, <code>sigmac</code>, is
+archived.</p>
+<p>Two pieces do the work in pySigma:</p>
+<ul>
+<li>A <strong>backend</strong> is the plug-in that writes the query for
+one target language, such as Splunk's SPL. Backends are separate
+packages from pySigma itself.</li>
+<li>A <strong>processing pipeline</strong>, as Session 03 defined it, is
+in Sigma conversion tools a named set of transformations chosen at
+conversion time to adapt a rule to a target environment. pySigma's
+documentation lists what they do: "field name mapping, log source
+adjustments, value transformations". A pipeline is where Sigma's
+<code>EventID</code> becomes your SIEM's field name, and where
+<code>product: windows</code> and <code>service: security</code> become
+a source, an index or nothing at all.</li>
+</ul>
+<p>The order matters. pySigma applies the pipelines to the rule first,
+then hands the transformed rule to the backend, so the same rule
+converted with two different pipelines gives two different queries.</p>
+<h3 id="what-the-specification-already-tells-you-about-portability">What
+the specification already tells you about portability</h3>
+<p>The rules specification divides modifiers into two kinds.
+<strong>Transformation modifiers</strong>, such as the Base64 modifiers,
+change the value itself, and "are generally backend-agnostic".
+<strong>Type modifiers</strong>, such as <code>re</code>, tell the
+backend to treat a value differently, and "must be supported by the
+backend". Together with the warnings above, that gives a first list of
+what to check after conversion:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Part of the rule</th>
+<th>What the specification says</th>
+<th>What it means for you</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Plain field matches, lists, <code>contains</code>,
+<code>startswith</code>, <code>endswith</code></td>
+<td>Values are case-insensitive strings</td>
+<td>Check that the converted query keeps that meaning in your SIEM</td>
+</tr>
+<tr class="even">
+<td>Transformation modifiers (Base64 family)</td>
+<td>Generally backend-agnostic</td>
+<td>Usually expand into more plain values</td>
+</tr>
+<tr class="odd">
+<td>Type modifiers (the specification's example is <code>re</code>)</td>
+<td>Must be supported by the backend</td>
+<td>Expect an error, or a different syntax in the output</td>
+</tr>
+<tr class="even">
+<td>Modifiers the specification does not classify, such as
+<code>cased</code></td>
+<td>Each backend decides what it supports</td>
+<td>Test it; in the course's run below, the backend refused
+<code>cased</code></td>
+</tr>
+<tr class="odd">
+<td><code>null</code> and <code>''</code></td>
+<td>Depend on the target SIEM</td>
+<td>Test with an event that lacks the field</td>
+</tr>
+<tr class="even">
+<td>Placeholders (<code>expand</code>)</td>
+<td>The tool must reject the rule if it cannot handle them</td>
+<td>Needs a pipeline that supplies the values</td>
+</tr>
+<tr class="odd">
+<td>Time modifiers (<code>hour</code> and others)</td>
+<td>"not designed to handle timezone or format conversions"</td>
+<td>Your timestamps must already be in the form the rule expects</td>
+</tr>
+<tr class="even">
+<td>Correlation rules</td>
+<td>Backends may support them partly; must raise an error, should
+warn</td>
+<td>Check how the window was converted</td>
+</tr>
+<tr class="odd">
+<td>Field names and <code>logsource</code></td>
+<td>Converters translate them through pipelines</td>
+<td>Without the right pipeline, the names are passed through
+unchanged</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="what-one-converter-did-on-22-december-2026">What one converter
+did on 22 December 2026</h3>
+<p>The rows above say where to look. To see what happens in practice,
+this course ran <strong>sigma-cli 4.2.0 with pySigma 2.5.0 and the
+Splunk backend 3.3.0</strong> on 22 December 2026, on Session 04's
+rules. The outputs below are from those versions on that date.
+<strong>None of the converted queries has been run in Splunk</strong>,
+so nothing here says how Splunk evaluates them; it says only what text
+the converter produced.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Rule or feature</th>
+<th>What the converter produced</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Any rule, with no pipeline given</td>
+<td>An error: "Processing pipeline required by backend!" The backend
+refuses to guess field names</td>
+</tr>
+<tr class="even">
+<td>The administrative-tools rule (S04-L02), Splunk's Windows
+pipeline</td>
+<td><code>(Image IN ("*\\mstsc.exe", ...)) NOT (User IN ("GMB\\it.support*", ...))</code>:
+the <code>process_creation</code> log source added no condition at
+all</td>
+</tr>
+<tr class="odd">
+<td>The off-hours rule (S04-L03), `timestamp_utc</td>
+<td>hour`</td>
+</tr>
+<tr class="even">
+<td>The leaver rule (S04-L04), <code>expand</code> placeholder</td>
+<td>An error: "Attempt to convert unhandled placeholder
+'leaver_accounts' into query."</td>
+</tr>
+<tr class="odd">
+<td>A rule using <code>cased</code></td>
+<td>An error: "Case-sensitive string matching is not supported by
+backend."</td>
+</tr>
+<tr class="even">
+<td><code>windash</code> with <code>contains</code></td>
+<td>Five <code>CommandLine="* -enc *"</code> style terms, one per dash
+character</td>
+</tr>
+<tr class="odd">
+<td>A rule using `re</td>
+<td>i`</td>
+</tr>
+<tr class="even">
+<td>The spraying correlation (worked detection below)</td>
+<td>Fixed 30-minute buckets by default, or a following window when
+asked</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read the table as evidence, not as rules. Three things did not come
+out meaning what the rule says: the log source gave no condition, so the
+converted query would search every event it is pointed at; the time
+modifier lost its extraction; and the default correlation method used
+fixed buckets. Two features were refused outright: the placeholder as
+the specification requires ("must reject the rule"), and
+<code>cased</code> by the backend's own choice. The rest came out as
+plain search terms that look right, which is still a claim to test until
+the query has been run.</p>
+<p>So "what converts cleanly" depends on the rule, the backend, its
+version and the pipeline, not on Sigma alone. Convert, read the output
+line by line against the rule, and run it on events whose answer you
+already know.</p>
+<h3 id="an-optional-path-converting-a-rule-yourself">An optional path:
+converting a rule yourself</h3>
+<p>Nothing in this session requires installing anything. If you want to
+try conversion, sigma-cli's README gives these steps (pySigma needs
+Python 3.11 or later):</p>
+<pre class="text"><code>python3 -m pip install sigma-cli
+sigma plugin install splunk
+sigma list targets
+sigma list pipelines
+sigma convert -t splunk -p splunk_windows your_rule.yml</code></pre>
+<p><code>sigma plugin install</code> adds a backend or pipeline package;
+<code>sigma list</code> shows the backends (targets) and pipelines
+installed; <code>-t</code> chooses the backend and <code>-p</code> one
+or more pipelines, by name or as a YAML file. A pipeline of your own can
+be a short YAML file. The one this course wrote for its files maps
+Sigma's <code>EventID</code> to the course column
+<code>windows_event_code</code>:</p>
+<pre class="yaml"><code>name: de101_course_fields
+priority: 20
+transformations:
+    - id: eventid_to_course_field
+      type: field_name_mapping
+      mapping:
+          EventID: windows_event_code</code></pre>
+<p>Install into a virtual environment or with <code>pipx</code>, not
+into your system's Python, and convert your own rules only.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice a single source address failing to log on to many different
+accounts within a short period: <strong>password spraying</strong>, an
+attack that tries one or a few common passwords against many accounts,
+so that each account sees only one or two failures. Session 04 built
+this detection in SPL and Sigma (Lesson S04-L01). This lesson keeps its
+logic and asks a new question: what happens when the Sigma version is
+converted. ATT&amp;CK v20.1 lists it as T1110.003 Password Spraying,
+under T1110 Brute Force.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Windows Security event 4625 (an account failed to log on) from the
+bank's servers, in the course file <code>gmb-windows-security</code>.
+Fields: <code>windows_event_code</code> (Sigma's <code>EventID</code>),
+<code>TargetUserName</code>, <code>IpAddress</code>, <code>host</code>,
+<code>timestamp_utc</code>.</p>
+<h3 id="logic">Logic</h3>
+<p>As in Session 04, the search keeps failed logons, puts them into
+30-minute buckets, counts the distinct accounts each source address
+failed against in each bucket, and keeps the sources with ten or
+more.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4625
+| eval account=lower(TargetUserName)
+| bin _time span=30m
+| stats dc(account) as accounts count as failures values(host) as targets by _time IpAddress
+| where accounts &gt;= 10
+| table _time IpAddress accounts failures targets</code></pre>
+<p>On the course files, worked out from the CSV in Session 04 and not
+run in Splunk, this selects one source address in one bucket: 25
+failures against 25 different account names. No other source failed
+against more than two accounts in any 30-minute bucket that day.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>The rule is Session 04's, with one change that follows the
+correlation specification: the base rule now carries no status,
+description, level or tags, because only the outermost correlation rule
+may define meta information.</p>
+<pre class="yaml"><code>title: Failed logon
+id: 8d1f0a52-3c47-4e8b-9f61-2a7b5c9d0e14
+name: de101_s04_failed_logon
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+    condition: selection
+---
+title: One source failing against many accounts
+id: 3b6e9c21-7a45-4f0d-8e12-5c9a1d7f4b63
+status: experimental
+description: Ten or more distinct accounts with failed logons from one source address within 30 minutes.
+correlation:
+    type: value_count
+    rules:
+        - de101_s04_failed_logon
+    group-by:
+        - IpAddress
+    timespan: 30m
+    condition:
+        field: TargetUserName
+        gte: 10
+tags:
+    - attack.credential-access
+    - attack.t1110.003
+level: medium</code></pre>
+<p>Converted with sigma-cli 4.2.0 and the Splunk backend 3.3.0 on 22
+December 2026, using the course pipeline shown in section 5, the default
+method produced this text (blank lines as printed; not run in
+Splunk):</p>
+<pre class="spl"><code>windows_event_code=4625
+
+| bin _time span=30m
+| stats dc(TargetUserName) as value_count by _time IpAddress
+
+| search value_count &gt;= 10</code></pre>
+<p>Asked for the <code>streamstats</code> correlation method
+(<code>-c streamstats</code>), the same rule produced a window that
+follows each event:</p>
+<pre class="spl"><code>windows_event_code=4625
+
+| sort 0 _time
+| streamstats time_window=30m dc(TargetUserName) as value_count by IpAddress
+
+| search value_count &gt;= 10</code></pre>
+<p>Read against the rule, three differences stand out. The default
+output uses fixed buckets: the backend's README says of this method that
+"The timespan is a fixed bucket, so events that belong together but fall
+into two adjacent buckets ... are not correlated", and describes its
+<code>streamstats</code> method as "the sliding window of the Sigma
+correlation specification". Neither output has an index or source type,
+because the course pipeline maps only the field name; with the backend's
+own Windows pipeline, the first line became
+<code>source="WinEventLog:Security" EventCode=4625</code>, another
+environment's naming. And neither lowers <code>TargetUserName</code>
+before counting, as the hand-written SPL does; whether that matters
+depends on how your SIEM counts values that differ only in case, which
+this course has not tested. Each difference is something to write down
+and test.</p>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>10 distinct accounts.</strong> At the bank one workstation
+serves one person, and remote desktop users connect from one VPN address
+each, so a source failing against more than two or three accounts is
+already unusual. On the course day no other source exceeded two. Ten
+leaves a wide margin; it is reviewed if the bank adds more shared kiosks
+or a gateway that hides many users behind one address.</li>
+<li><strong>30 minutes.</strong> Long enough to catch a round of
+attempts at a pace of seconds or minutes each. A balance between cost
+and recall, not a measured spray speed.</li>
+<li><strong>Fixed buckets or a following window.</strong> The
+hand-written SPL chose fixed buckets for cost. The Sigma rule does not
+say which, and the converter chose fixed buckets unless told otherwise.
+The choice now belongs in the documentation, so that whoever converts
+the rule makes it on purpose.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Slow sprays</strong> that try a few accounts each hour never
+reach ten in one window.</li>
+<li><strong>Bucket edges</strong>, when the default conversion is used:
+a round of 16 accounts split 8 and 8 across two buckets is missed.</li>
+<li><strong>Many sources</strong>: a spray spread across many addresses
+puts few accounts behind each.</li>
+<li><strong>Other logon paths</strong>: VPN, web mail and cloud sign-ins
+are not in this source.</li>
+<li><strong>Missing or shared addresses</strong>: failures recorded with
+<code>-</code> as the address are grouped together.</li>
+<li><strong>Conversion</strong>: the converted query has not been run in
+Splunk; until it has, its result on real data is unknown.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A shared device or gateway where many people sign in, such as a
+training room PC.</li>
+<li>A misconfigured application or script that tries a list of service
+accounts.</li>
+<li>The bank's own vulnerability scanner or a penetration test, which
+would be benign true positives if authorised.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague writes a rule with
+<code>condition: selection and not filter_vendor or filter_test</code>,
+meaning "the selection, except the vendor's events or the test events".
+What does Sigma's precedence make it mean, and how should it be
+written?</li>
+</ol>
+<p>Answer: <code>and</code> binds more tightly than <code>or</code>, so
+it means "(the selection and not the vendor's events) or any test
+event", which alerts on every test event. Write
+<code>selection and not (filter_vendor or filter_test)</code>, or name
+both filters <code>filter_*</code> and write
+<code>selection and not 1 of filter_*</code>.</p>
+<ol start="2" type="1">
+<li>Why can a Sigma rule convert without any error and still not mean
+what its author wrote?</li>
+</ol>
+<p>Answer: Conversion only produces text. A pipeline may not map a field
+or the log source, so names pass through unchanged or the log source
+adds no condition; a modifier may come out in a different form, as the
+<code>hour</code> modifier did; and a correlation may be converted with
+fixed buckets. Only reading the output against the rule and running it
+on known events shows whether the meaning survived.</p>
+<ol start="3" type="1">
+<li>Which three parts of a Sigma rule are mandatory, and which part of
+the detection section must always be present?</li>
+</ol>
+<p>Answer: <code>title</code>, <code>logsource</code> and
+<code>detection</code>; the detection section must contain a
+<code>condition</code>.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Backend</strong> — In Sigma conversion tools, the plug-in
+that turns a processed rule into a query in one target language, such as
+SPL.</li>
+<li><strong>Conversion</strong> — Turning a Sigma rule into a query in a
+target system's language, with a backend and one or more processing
+pipelines.</li>
+<li><strong>Correlation rule</strong> — A Sigma rule, defined in its own
+specification, that counts or relates the events matched by other rules,
+grouped by chosen fields over a time span.</li>
+<li><strong>Detection as code</strong> — Managing detections as text
+files under version control, with review by someone other than the
+author, automated checks and a planned release with rollback.</li>
+<li><strong>Placeholder</strong> — A value in a Sigma rule, marked with
+the <code>expand</code> modifier, that is replaced at conversion time,
+for example by a list of accounts.</li>
+<li><strong>Processing pipeline</strong> — In Sigma conversion tools, a
+named set of transformations chosen at conversion time to adapt a rule
+to a target environment.</li>
+<li><strong>Search identifier</strong> — A named block in a Sigma rule's
+detection section, such as <code>selection</code> or
+<code>filter_agent</code>, that the condition refers to.</li>
+<li><strong>Sigma</strong> — A vendor-neutral, open format for writing
+detection rules that can be converted into the query language of many
+SIEMs.</li>
+<li><strong>Value modifier</strong> — A keyword after a field name in a
+Sigma rule, such as <code>endswith</code> or <code>re</code>, that
+changes how the value is matched.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Detection as code means rule files under version control, reviewed,
+checked automatically and released with a way back. Sigma v2.1.0 is the
+format this course uses for the rule file.</li>
+<li>Only <code>title</code>, <code>logsource</code> and
+<code>detection</code> with a <code>condition</code> are mandatory;
+<code>id</code>, <code>status</code>, <code>level</code>,
+<code>tags</code> and <code>falsepositives</code> are optional in Sigma
+but carry most of what reviewers and triage analysts need.</li>
+<li>Values match case-insensitively by default; regular expressions are
+case-sensitive unless <code>|i</code> is added, and use a limited PCRE
+flavour.</li>
+<li>Conversion depends on the backend and the pipeline. In this course's
+run, the log source added no condition, the <code>hour</code> modifier
+lost its extraction, placeholders and <code>cased</code> were refused,
+and correlations defaulted to fixed buckets.</li>
+<li><strong>Practical takeaway:</strong> after converting any rule, read
+the output line by line against the rule, write down every difference in
+the rule's documentation, and test the query on events whose answer you
+know.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+<li><em>Sigma modifiers appendix</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md</a></li>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+<li><em>sigma-cli</em> README, SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-cli">https://github.com/SigmaHQ/sigma-cli</a></li>
+<li><em>pySigma</em> documentation, Writing Processing Pipelines,
+SigmaHQ: <a
+href="https://sigmahq-pysigma.readthedocs.io/en/latest/guides/processing_pipelines.html">https://sigmahq-pysigma.readthedocs.io/en/latest/guides/processing_pipelines.html</a></li>
+<li><em>pySigma Splunk backend</em> README, SigmaHQ: <a
+href="https://github.com/SigmaHQ/pySigma-backend-splunk">https://github.com/SigmaHQ/pySigma-backend-splunk</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-lab.html">← Lab 04 — Write three detections</a><a href="S05-L02.html">S05-L02 — Documenting a detection with the ADS framework →</a></nav></main></body></html>

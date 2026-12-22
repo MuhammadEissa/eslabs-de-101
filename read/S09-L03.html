@@ -1,0 +1,515 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S09-L03 — Statistical baselines and thresholds | DE 101</title><meta name="description" content="Session 09: Correlation, Risk and Anomaly Detection"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/09-correlation-risk-and-anomaly-detection/S09-L03-statistical-baselines-and-thresholds.md">View on GitHub</a></div></div><main><p class="ses">Session 09: Correlation, Risk and Anomaly Detection</p><h1>S09-L03 — Statistical baselines and thresholds</h1><h2 id="overview">Overview</h2>
+<p>"Unusual" only means something when you can say unusual compared with
+what. This lesson builds that comparison step by step: whose history to
+compare with, how to describe it with two numbers, and how to choose the
+line above which you want to be told. It uses arithmetic you can do in a
+spreadsheet, and it shows how small choices in that arithmetic change
+who gets flagged.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S09-O3</strong> Build a statistical baseline (per
+user, per host, per peer group) and choose a threshold with
+evidence</li>
+</ul>
+<h2 id="1-compared-with-what">1. Compared with what?</h2>
+<p>Lesson S07-L03 built a detection for mass download with one fixed
+threshold: 300 files in an hour, for every account. The lesson admitted
+that the number was assumed and not measured. The trouble is not only
+that 300 may be the wrong number. The trouble is that no single number
+is right for everybody.</p>
+<p>An auditor's job may be to read hundreds of files a day. An
+operations analyst may open a dozen. A threshold high enough to leave
+the auditor alone cannot see the analyst's account copying ten times its
+usual amount. A threshold low enough to see that will report the auditor
+every working day.</p>
+<p>A <strong>statistical baseline</strong> replaces the single number
+with a description of what is normal, worked out from history, and
+compares each new value with it. The first decision is whose history to
+use:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Compare with</th>
+<th>Question</th>
+<th>Good when</th>
+<th>Weak when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Everybody (one fixed threshold)</td>
+<td>Is this a lot for anyone?</td>
+<td>Some amounts are wrong for every account</td>
+<td>People's jobs differ, which is almost always</td>
+</tr>
+<tr class="even">
+<td>The same user or host</td>
+<td>Is this a lot for this one?</td>
+<td>The entity has a stable routine and enough history</td>
+<td>It is new, or its work comes in bursts</td>
+</tr>
+<tr class="odd">
+<td>A <strong>peer group</strong>: similar users or hosts</td>
+<td>Is this a lot for those who do this job?</td>
+<td>New entities, and entities with little history</td>
+<td>The group mixes different jobs</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same table applies to hosts. A backup server may move terabytes
+every night, and a workstation that does the same is a serious finding.
+"Per host" suits servers that do the same work every day. Peer groups
+suit workstations that are built alike and used alike.</p>
+<p>These comparisons are not rivals. Many good detections use two: far
+above the user's own normal, <strong>and</strong> at least some amount
+that matters.</p>
+<h2 id="2-describing-normal-with-two-numbers">2. Describing normal with
+two numbers</h2>
+<p>A baseline usually needs two numbers. One says where the middle is.
+The other says how far values normally move away from the middle.
+Without the second, you cannot tell whether a day at twice the normal
+amount is strange or happens every week.</p>
+<h3 id="mean-and-standard-deviation">Mean and standard deviation</h3>
+<p>The familiar pair is the <strong>mean</strong> (the average) and the
+<strong>standard deviation</strong>, which measures how widely the
+values spread around the mean. A common rule is to flag a value more
+than three standard deviations above the mean. The number of standard
+deviations a value lies from the mean is its
+<strong>z-score</strong>.</p>
+<p>This pair has a weakness that matters in security: one extreme value
+moves both numbers. Take eight ordinary days of file downloads for one
+user, and a ninth that was not ordinary:</p>
+<p><code>10, 12, 11, 13, 12, 14, 11, 12, 90</code></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Baseline</th>
+<th>Mean</th>
+<th>Standard deviation</th>
+<th>Mean + 3 standard deviations</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The eight ordinary days</td>
+<td>11.9</td>
+<td>1.2</td>
+<td>15.6</td>
+</tr>
+<tr class="even">
+<td>All nine days</td>
+<td>20.6</td>
+<td>26.1</td>
+<td>98.8</td>
+</tr>
+</tbody>
+</table></div>
+<p>One strange day in the history has raised the limit from about 16 to
+about 99. The next day of 90 downloads will not be flagged. An attacker
+who was active while you measured "normal" has taught your detection to
+accept them.</p>
+<p>There is a second trap. If the day you are testing is included in its
+own baseline, it can hide itself. NIST's <em>e-Handbook of Statistical
+Methods</em> warns that z-scores "can be misleading (particularly for
+small sample sizes)", because the largest possible z-score in a sample
+of n values is (n − 1) ÷ √n. For ten values that is 9 ÷ 3.16 = 2.85. So
+with ten days of history that include today, a rule of "more than 3
+standard deviations" can never fire, whatever happens today.
+<strong>Always keep the day you are testing out of its own
+baseline.</strong></p>
+<h3 id="median-and-median-absolute-deviation">Median and median absolute
+deviation</h3>
+<p>The <strong>median</strong> is the middle value when the values are
+put in order. The <strong>median absolute deviation (MAD)</strong>,
+which you met in Lesson S07-L01, is the middle value of the distances
+from the median. For the nine days above:</p>
+<ol type="1">
+<li>In order: 10, 11, 11, 12, <strong>12</strong>, 12, 13, 14, 90. The
+median is 12.</li>
+<li>Distances from 12: 2, 0, 1, 1, 0, 2, 1, 0, 78.</li>
+<li>In order: 0, 0, 0, 1, <strong>1</strong>, 1, 2, 2, 78. The MAD is
+1.</li>
+</ol>
+<p>Leave out the strange day and the median is still 12 and the MAD
+still 1. It has not moved either number. NIST makes the same point about
+the two measures of spread: "Extreme values in the tails can distort the
+standard deviation. However, these extreme values do not distort the
+median absolute deviation".</p>
+<p>A limit is then written as the median plus some multiple of the MAD.
+How many is a decision, and section 3 covers it.</p>
+<h3 id="which-to-use">Which to use</h3>
+<p>If your values are roughly symmetrical and clean, the mean and
+standard deviation work and people know them. Security counts are often
+neither. They cannot go below zero, many days are quiet, and a few are
+very busy. NIST's handbook warns that an apparent outlier "may in fact
+be due to the non-normality of the data", so the shape of the data
+should be checked first. If you will not check the shape for thousands
+of users, the median and MAD are the safer default.</p>
+<h3 id="the-floor">The floor</h3>
+<p>The MAD has a weakness of its own. A very steady user may have a MAD
+of 0. Then any limit built from it sits exactly on the median, and a day
+with one or two extra downloads is flagged. A MAD of 1 helps only a
+little: at 6 × MAD, the limit is 6 files above the median. The cure is a
+<strong>floor</strong>: a smallest value that the spread is allowed to
+take. A floor says "I do not care about differences this small, however
+unusual they are". Write it down as a constant, with its reason.</p>
+<h2 id="3-choosing-the-threshold-with-evidence">3. Choosing the
+threshold with evidence</h2>
+<p>A threshold for a baseline has the same duty as any other constant: a
+stated assumption, evidence and a review date. Here is a method that
+needs only a spreadsheet.</p>
+<ol type="1">
+<li><strong>Fix the question first.</strong> What amount of the
+behaviour would hurt? If losing 20 files does not matter, do not build a
+detection that finds 20 files.</li>
+<li><strong>Split the history.</strong> Use older days as the baseline
+and newer days as a test.</li>
+<li><strong>Try several values</strong> and count how many entity-days
+each would flag. Look for a wide range of values that all give the same
+answer. A result that changes with every small step is fragile.</li>
+<li><strong>Look at the rows</strong> just above and just below the
+line. Are the ones below harmless? Are the ones above worth somebody's
+time?</li>
+<li><strong>Turn the count into work.</strong> Multiply the share of
+flagged days by the real number of entities, and by the minutes that one
+alert takes.</li>
+<li><strong>Add a known bad case</strong>, from a test or a past
+incident, and check that it is flagged.</li>
+<li><strong>Check again on days you did not use to choose.</strong> A
+value picked because it looked good on one week must prove itself on
+another.</li>
+</ol>
+<p>Step 5 stops many bad ideas. A rule that flags 2 per cent of
+user-days sounds careful. With 3,000 users and five working days there
+are 15,000 user-days a week, and 2 per cent of them is 300 alerts.</p>
+<h3 id="percentiles">Percentiles</h3>
+<p>Another way to set a line is a <strong>percentile</strong>: the value
+below which a given percentage of the history falls. "Above this user's
+99th percentile" is easy to explain. It has two limits. With nine days
+of history there is no meaningful 99th percentile. And by its
+definition, about one day in a hundred is above it even when nothing is
+wrong, so it produces a steady stream of alerts from innocent
+people.</p>
+<p>Tools can also calculate the same statistic differently. For an even
+number of values, Splunk's documentation says its <code>median</code> is
+by default "approximated to the higher of the two values", while
+Microsoft's page for Excel's <code>MEDIAN</code> says it averages the
+two middle numbers. If you compare a spreadsheet with a search, use an
+odd number of baseline days, or expect small differences. The same page
+calls <code>median</code> "by its nature, nondeterministic", which means
+that repeated runs over the same data can differ slightly, and offers
+<code>exactperc50()</code> when you need an exact value at a higher
+cost.</p>
+<h2 id="4-how-baselines-go-wrong">4. How baselines go wrong</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Problem</th>
+<th>What happens</th>
+<th>What helps</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>The history contains the attack</strong></td>
+<td>The attacker's activity becomes normal</td>
+<td>Median and MAD; review the history for known incidents; compare with
+peers as well</td>
+</tr>
+<tr class="even">
+<td><strong>Slow growth</strong></td>
+<td>An intruder takes a little more each day, and a baseline that moves
+with them never objects</td>
+<td>A fixed upper limit beside the moving one; compare this month with
+an earlier one</td>
+</tr>
+<tr class="odd">
+<td><strong>Seasonality</strong></td>
+<td>Month end, year end or school holidays look like attacks</td>
+<td>Compare like with like: this Monday with other Mondays, this month
+end with earlier ones</td>
+</tr>
+<tr class="even">
+<td><strong>Too little history</strong></td>
+<td>New employees and new servers have no normal</td>
+<td>A peer group until there are enough days; say how many days are
+enough</td>
+</tr>
+<tr class="odd">
+<td><strong>Quiet entities</strong></td>
+<td>Any activity at all is far above a normal of nothing</td>
+<td>A floor, and a minimum amount</td>
+</tr>
+<tr class="even">
+<td><strong>Missing days</strong></td>
+<td>A user with no events has no row, so the history silently leaves out
+the zeros</td>
+<td>Decide whether a day off counts as zero or is left out, and do it
+the same way every time</td>
+</tr>
+<tr class="odd">
+<td><strong>A source that stopped</strong></td>
+<td>Everything looks normal because nothing arrives</td>
+<td>A data health check on the source</td>
+</tr>
+<tr class="even">
+<td><strong>A changed job</strong></td>
+<td>Somebody moves to a new team and is flagged every day</td>
+<td>Move them to the new peer group; let old days leave the
+baseline</td>
+</tr>
+</tbody>
+</table></div>
+<p>A word about fairness. Per-user baselines watch individual people. Be
+clear about what you collect and why, involve whoever is responsible for
+privacy in your organisation, and remember that a flag means
+"different", never "guilty". NIST's handbook says outliers "may be due
+to random variation or may indicate something scientifically
+interesting". Both halves of that sentence belong in your runbook.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice an account that downloads far more files from SharePoint or
+OneDrive in a day than it normally does. This is T1530 Data from Cloud
+Storage (Collection), the same behaviour as the mass download detection
+in Lesson S07-L03, with a baseline in place of the fixed threshold.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p><code>gmb9-daily-downloads</code>: one row per user per working day,
+with the number of files downloaded, counted from Gulf Meridian Bank's
+Microsoft 365 audit log. It covers 30 users in four departments over 14
+working days, 5 to 22 January 2027: 420 rows. Fields used:
+<code>event_id</code>, <code>day</code>, <code>user</code>,
+<code>department</code>, <code>downloads</code>.</p>
+<h3 id="logic">Logic</h3>
+<ul>
+<li><strong>Baseline days:</strong> the nine working days from 5 to 15
+January 2027.</li>
+<li><strong>Tested days:</strong> the five working days from 18 to 22
+January 2027. No tested day is in any baseline.</li>
+<li>For each user: the median of the nine baseline values, and the MAD
+of the same nine values. If the MAD is below 3, use 3.</li>
+<li>Flag a tested day when <code>downloads</code> is <strong>greater
+than</strong> the median plus 6 × MAD.</li>
+</ul>
+<pre class="spl"><code>index=de101 sourcetype=de101:downloads
+| eval period=if(day&lt;&quot;2027-01-18&quot;, &quot;baseline&quot;, &quot;tested&quot;)
+| eval base_value=if(period=&quot;baseline&quot;, downloads, null())
+| eventstats median(base_value) as med by user
+| eval deviation=if(period=&quot;baseline&quot;, abs(downloads-med), null())
+| eventstats median(deviation) as mad by user
+| eval mad=max(mad, 3), limit=med+6*mad
+| where period=&quot;tested&quot; AND downloads&gt;limit
+| eval severity=&quot;medium&quot;, mitre_technique=&quot;T1530&quot;
+| table event_id day user department downloads med mad limit severity mitre_technique</code></pre>
+<p><code>eventstats</code> works out a statistic for a group and writes
+it onto every event of the group, including events that did not
+contribute to the calculation. That is what lets the baseline's median
+reach the tested days. In production this search would not read weeks of
+raw audit events every day. A daily summary (Lesson S07-L04) would hold
+one count per user, and the detection would read the summary.</p>
+<p>Applied to the course file (worked out from the CSV with a script,
+not run in Splunk), the logic tests 150 user-days and flags
+<strong>one</strong>: <code>GMB9-DLD-000359</code>, an operations
+analyst who downloaded 164 files on Wednesday 20 January. In the nine
+baseline days the same account downloaded between 12 and 15 files a day.
+Its median is 13. Its own MAD is 0, so the floor of 3 applies, and its
+limit is 13 + 6 × 3 = 31.</p>
+<p>Now compare that with other designs on the same data. The first
+design has no baseline period, so it is counted over all 14 days; the
+others are counted over the five tested days.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Design</th>
+<th>Rows flagged</th>
+<th>What they are</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Fixed threshold, 200 or more a day</td>
+<td>14</td>
+<td>One internal auditor, on every one of the 14 days in the file. The
+analyst is missed</td>
+</tr>
+<tr class="even">
+<td>Each user's median + 6 × MAD, floor 3</td>
+<td>1</td>
+<td>The analyst's day</td>
+</tr>
+<tr class="odd">
+<td>The same, without the floor</td>
+<td>12</td>
+<td>Five users. The analyst is flagged on all five days, four of them
+for 15 or 16 files</td>
+</tr>
+<tr class="even">
+<td>Each user's mean + 3 standard deviations</td>
+<td>5</td>
+<td>The analyst on four of the five days, and a very steady user on a
+day with 21 files</td>
+</tr>
+<tr class="odd">
+<td>One baseline per department, median + 6 × MAD, floor 3</td>
+<td>6</td>
+<td>The analyst's day, and the same auditor on all five tested days</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every row of that table is a lesson. The fixed threshold watches the
+wrong person for three weeks. The missing floor and the standard
+deviation both punish people for being regular. The department baseline
+finds the analyst, because 164 is far above the Operations limit of 47.
+But it also flags the auditor, whose normal of about 283 files a day is
+unlike the rest of Internal audit: that department's limit is 153.5. A
+department is not always a peer group.</p>
+<p>The rule from Session 07 would have been silent about the analyst:
+164 files in a whole day cannot be 300 in one hour.</p>
+<p>What does the flag mean? The account downloaded more than twelve
+times its normal amount. The file does not say why. The analyst may have
+been given a migration task, or someone else may be using the
+account.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>Sigma's correlation rules compare a count or another aggregate with a
+fixed number. The specification (v2.1.0) describes no condition that
+compares a value with the same user's own history, so this lesson gives
+no Sigma rule for the detection. The nearest one is the
+<code>event_count</code> rule of Lesson S07-L03, with its fixed
+threshold. Document a baseline detection in the query language of the
+tool that runs it, and record its constants beside it, as Session 05
+taught.</p>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>6 × MAD.</strong> Chosen by trying several values on the
+tested days. A multiple of 3 flags four user-days, 4 flags two, and each
+of 5, 6, 8, 10, 20, 40 and 50 flags only the analyst's day. The answer
+does not depend on a fine choice, which is good evidence for these five
+days and weak evidence for the bank as a whole.</li>
+<li><strong>The floor of 3.</strong> Without it, five users are flagged
+on twelve days, eleven of them for only 2 to 13 files above their
+median. With it, nobody is flagged for fewer than 19 files above their
+median.</li>
+<li><strong>Nine baseline days.</strong> All the working days the sample
+has before the tested week. It is short: it contains no month end. An
+odd number, so that a spreadsheet and Splunk should agree on the median;
+use <code>exactperc50()</code> if they must agree exactly.</li>
+<li><strong>Greater than, not equal.</strong> A day exactly on the limit
+is not flagged.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li>An account taken over before 5 January, whose copying is already in
+the baseline.</li>
+<li>Slow collection that stays under the limit: this analyst's account
+could lose files every day, up to a total of 31 downloads a day, without
+a flag.</li>
+<li>A user with a large normal amount. The auditor's limit is 349, so 60
+extra files a day would not be seen.</li>
+<li>New accounts, which do not have nine days of history.</li>
+<li>Files read in the browser and never downloaded.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A person given a one-off task, such as moving a department's files
+to a new site.</li>
+<li>A return from leave, with a backlog of files to read.</li>
+<li>A new synchronisation client that downloads a whole library when it
+first starts.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague's rule compares today's count with the mean and standard
+deviation of the last ten days, <strong>including today</strong>, and
+alerts above three standard deviations. It has been silent since the day
+it was released. Explain why, with the arithmetic.</li>
+</ol>
+<p>Answer: With ten values the largest possible z-score is (10 − 1) ÷
+√10 = 2.85, because today's own value raises both the mean and the
+spread. The rule can never reach 3. Leave today out of the baseline, or
+use the median and MAD.</p>
+<ol start="2" type="1">
+<li>A user's nine baseline values are 5, 5, 5, 5, 5, 5, 6, 5, 5. What
+are the median and the MAD, and what would the rule "median + 6 × MAD"
+do without a floor?</li>
+</ol>
+<p>Answer: The median is 5 and the MAD is 0, so the limit is 5 and a day
+with 6 files is flagged. The floor stops that by refusing to treat very
+small differences as interesting.</p>
+<ol start="3" type="1">
+<li>Your organisation wants baselines for 400 seasonal staff who start
+next week and stay for two months. What do you use in the first weeks,
+and what do you check about it?</li>
+</ol>
+<p>Answer: A peer group of people who do the same job, because the new
+staff have no history. Check that the group really does one kind of
+work: a group that mixes roles has a spread so wide that it hides
+everyone, or a middle that fits nobody.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Baseline period</strong> — The stretch of history a
+detection uses to decide what is normal or already seen, whether for a
+first-seen or rare-value search or for a statistical baseline.</li>
+<li><strong>Floor</strong> — A smallest value that a baseline's spread
+is allowed to take, so that a very steady entity is not flagged for tiny
+differences.</li>
+<li><strong>Mean</strong> — The average: the sum of the values divided
+by how many there are.</li>
+<li><strong>Median</strong> — The middle value when the values are put
+in order.</li>
+<li><strong>Median absolute deviation</strong> — The middle value of the
+distances between each value and the median; a measure of spread that
+one outlier barely moves.</li>
+<li><strong>Outlier</strong> — A value that lies far away from the other
+values in the same set.</li>
+<li><strong>Peer group</strong> — A set of users or hosts that do
+similar work, used as each other's baseline.</li>
+<li><strong>Percentile</strong> — The value below which a given
+percentage of the values in a set falls.</li>
+<li><strong>Seasonality</strong> — A pattern that repeats with the
+calendar, such as a busy month end, and that a baseline must allow
+for.</li>
+<li><strong>Standard deviation</strong> — A measure of how widely values
+spread around their mean.</li>
+<li><strong>Statistical baseline</strong> — A description of normal
+behaviour worked out from history, usually a middle value and a spread,
+against which new values are compared.</li>
+<li><strong>Z-score</strong> — The number of standard deviations by
+which a value lies above or below the mean.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Decide first whom to compare with: everybody, the entity's own past,
+or its peers. Each choice flags different people.</li>
+<li>A baseline needs a middle and a spread. The median and MAD resist
+the extreme values that the mean and standard deviation absorb.</li>
+<li>Keep the tested day out of its own baseline, and give the spread a
+floor.</li>
+<li>Choose the multiple by trying several values on days outside the
+baseline, then turn the result into alerts a week and minutes of
+work.</li>
+<li><strong>Practical takeaway:</strong> show your threshold beside at
+least two other designs on the same data. The comparison is the
+evidence.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Detection of Outliers</em> (section 1.3.5.17), NIST/SEMATECH
+e-Handbook of Statistical Methods, NIST: <a
+href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm">https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm</a></li>
+<li><em>Measures of Scale</em> (section 1.3.5.6), NIST/SEMATECH
+e-Handbook of Statistical Methods, NIST: <a
+href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm">https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm</a></li>
+<li><em>Aggregate functions</em>, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/aggregate-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/aggregate-functions</a></li>
+<li><em>eventstats</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/eventstats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/eventstats</a></li>
+<li><em>MEDIAN function</em>, Microsoft Support, Microsoft: <a
+href="https://support.microsoft.com/en-us/excel/functions/median-function">https://support.microsoft.com/en-us/excel/functions/median-function</a></li>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+<li><em>Data from Cloud Storage</em> (T1530), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1530/">https://attack.mitre.org/techniques/T1530/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S09-L02.html">← S09-L02 — Risk-based alerting</a><a href="S09-L04.html">S09-L04 — Machine learning or a simple baseline? →</a></nav></main></body></html>

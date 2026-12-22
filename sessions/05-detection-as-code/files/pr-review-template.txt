@@ -1,0 +1,37 @@
+DE 101 Session 05 lab: pull-request review template
+=====================================================
+
+Write your review of another rule and its ADS document as you would on a pull request in the bank's
+repository, gmb-detections (Lesson S05-L03). No Git or platform is needed: line numbers are the line
+numbers of the files as you were given them, counting the first line of each file as line 1.
+
+Reviewer: <your name>          Author: <the learner's name, or "Sample A" / "Sample B">
+Files reviewed: <rule file name> and <ADS document file name>
+
+1. Branch
+The branch this change should come from, named by the bank's rule (Lesson S05-L03): lower-case words
+joined by hyphens, first what the change does (add-, fix-, tune- or retire-), then the rule's file name
+without its extension, with hyphens for underscores. For a sample, use the file name the rule would have
+in rules/: a short lower-case name with underscores that says what it detects.
+Branch: <...>
+
+2. Comments
+One line per comment. Use the line number of the rule or ADS file. Label each must fix or suggestion,
+and give the checklist item(s) it rests on.
+
+| File | Line | Must fix / suggestion | Checklist item | Comment: what is wrong and what to change |
+|---|---|---|---|---|
+| <rule or ADS file> | <n> | <...> | <e.g. L2> | <...> |
+| ... | | | | |
+
+Item L4: the count you got from the course file, and whether it fits the rule's Goal: <...>
+
+3. Decision
+APPROVE (no must-fix comment) or REQUEST CHANGES (at least one must-fix comment): <...>
+The one change the author should make first: <...>
+
+4. Commit message for the fix
+The message the author should use for the commit that fixes your must-fix comments: one sentence that
+says what changed and why, as Lesson S05-L03 describes. If you approved, write the message you would
+expect for the merge of the change instead.
+Commit message: <...>

@@ -1,0 +1,595 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S07-L01 — Command and control and exfiltration in DNS and proxy logs | DE 101</title><meta name="description" content="Session 07: Network, Cloud and SaaS Detections"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/07-network-cloud-and-saas-detections/S07-L01-command-and-control-and-exfiltration-in-dns-and-proxy-logs.md">View on GitHub</a></div></div><main><p class="ses">Session 07: Network, Cloud and SaaS Detections</p><h1>S07-L01 — Command and control and exfiltration in DNS and proxy logs</h1><h2 id="overview">Overview</h2>
+<p>Once an attacker controls a workstation, it has to talk to them: to
+fetch instructions, and to send back what it has found. Most of that
+talk goes out through the same web proxy and the same name servers as
+everyone else's traffic, precisely so that it blends in. This lesson
+shows how to find it anyway: by the rhythm of a beacon, by data hidden
+in name lookups, and by uploads to places nobody else at the
+organisation visits. It also shows why each of those signals, used
+alone, mostly finds ordinary software.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S07-O1</strong> Detect command and control and
+exfiltration in DNS and proxy logs: beaconing, tunnelling, rare
+destinations</li>
+</ul>
+<h2 id="1-what-proxy-and-dns-logs-can-show">1. What proxy and DNS logs
+can show</h2>
+<p>Session 03 described what each network source records and what it
+misses. Two of them matter most in this lesson.</p>
+<p>A <strong>web proxy log</strong> has one row per web request that
+passes the proxy: which internal host and (if the proxy authenticates
+users) which account asked, the destination host name, the path, the
+method, the response status, and how many bytes went each way. A
+<strong>DNS query log</strong> from a resolver has one row per name
+lookup: which client asked, the name, the record type asked for and the
+answer. Neither knows which program on the workstation made the request.
+That comes from an endpoint source such as EDR or Sysmon network events,
+as Lesson S03-L01 showed.</p>
+<p>Attackers favour these channels for a reason ATT&amp;CK states on its
+page for T1071.001 Application Layer Protocol: Web Protocols, in the
+Command and Control tactic: adversaries use protocols "associated with
+web traffic to avoid detection/network filtering by blending in with
+existing traffic." <strong>Command and control (C2)</strong> is the
+channel an attacker uses to send instructions to, and receive data from,
+systems they have compromised. Its DNS twin is T1071.004 Application
+Layer Protocol: DNS. Data leaving the organisation is the Exfiltration
+tactic, for example T1567 Exfiltration Over Web Service.</p>
+<p>Network detections in this session ask three questions:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Behaviour</th>
+<th>Signal in the logs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Who keeps calling whom, on a timer?</td>
+<td>Beaconing</td>
+<td>Many connections from one host to one destination, at regular
+intervals</td>
+</tr>
+<tr class="even">
+<td>What is hidden inside the lookups?</td>
+<td>DNS tunnelling</td>
+<td>Many long, different names under one domain that few hosts use</td>
+</tr>
+<tr class="odd">
+<td>Where is data going, and how much?</td>
+<td>Exfiltration to a rare destination</td>
+<td>Large uploads to a destination almost nobody else contacts</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A note on ATT&amp;CK's log sources.</strong> Read the
+detection strategy for T1071.001, DET0027 "Detection of Web
+Protocol-Based C2 Over HTTP, HTTPS, or WebSockets". Its analytics list
+network sensor logs (<code>NSM:Flow</code>, channels such as "http.log,
+ssl.log") and Sysmon network events (<code>WinEventLog:Sysmon</code>,
+"EventCode=3, 22"). None of its analytics lists a web proxy log. One
+Linux analytic, AN0076, does describe what this lesson looks for:
+"repetitive or beacon-like patterns or POST-heavy behavior to rare
+domains". Using the proxy for that idea is therefore the course's own
+addition to the strategy's log sources. As Lesson S03-L02 advised,
+record an addition like that as yours, not as ATT&amp;CK's.</p>
+<h3 id="the-course-data">The course data</h3>
+<p>The session's files come from Gulf Meridian Bank, the course's
+fictional UAE bank. Two of them are network logs for one working day,
+Tuesday 15 December 2026, in UTC:</p>
+<ul>
+<li><code>gmb-proxy</code>: one row per web request. The proxy file is
+exported from the two web proxy appliances, with <code>bytes_out</code>
+filled. In the SIEM, the bank's parser has written
+<code>bytes_out = 0</code> for every event since the firmware upgrade of
+2026-10-14, the fault Session 03's lab found. A SIEM search on
+<code>bytes_out</code> would find nothing; the course works from the
+export.</li>
+<li><code>gmb-dns</code>: one row per name lookup. DNS query logs are
+not collected in the bank's SIEM. One internal DNS server was tested
+with local query logging (9.5 million queries a day); the logging was
+left on locally, and the DNS file is an export of that server's local
+log, not a SIEM source.</li>
+</ul>
+<p>Both files use the course's own generic field names
+(<code>src_host</code>, <code>src_ip</code>, <code>user</code>,
+<code>dest_host</code>, <code>url_path</code>, <code>bytes_out</code>,
+<code>bytes_in</code> and <code>user_agent</code> in the proxy file;
+<code>src_host</code>, <code>query_name</code>, <code>query_type</code>,
+<code>response_code</code> and <code>response_address</code> in the DNS
+file). They are not any product's format: your own proxy and resolver
+will name these fields differently. The files are also a sample of the
+bank's estate: 30 workstations and a few servers, with each person's
+browsing cut down to a few dozen requests, so that a day fits in a
+spreadsheet.</p>
+<h2 id="2-beaconing-frequency-regularity-and-rarity">2. Beaconing:
+frequency, regularity and rarity</h2>
+<p>A <strong>beacon</strong> is a compromised host's repeated, scheduled
+contact with its controller. The implant wakes up, asks "anything for
+me?", and goes back to sleep for a set interval. A fixed interval is
+easy to spot, so most implants add <strong>jitter</strong>: a random
+variation added to each interval, so that the gaps between check-ins are
+not identical. ATT&amp;CK's AN0076 gives a mutable element for this,
+<code>BeaconIntervalWindow</code>, with the example "Fixed-timed HTTP
+callbacks with 60±5s jitter".</p>
+<p>Here is an invented example. An implant set to ten minutes with up to
+30 seconds of jitter produces gaps like these, in seconds, between one
+connection and the next:</p>
+<pre class="text"><code>583  621  604  596  617  590  612  579  608  625</code></pre>
+<p>Three things about that series can be measured from a proxy log, per
+pair of internal host and external destination:</p>
+<ol type="1">
+<li><strong>Frequency</strong>: how many connections the pair made in
+the period. A beacon checking in every ten minutes makes well over a
+hundred a day.</li>
+<li><strong>Regularity</strong>: how evenly spaced the connections are.
+The simplest measure is the <strong>gap range</strong>: the largest gap
+minus the smallest gap of a pair. Above, that is 625 − 579 = 46
+seconds.</li>
+<li><strong>Rarity</strong>: how many different internal hosts contact
+the destination. An implant's controller is usually contacted by one
+host, or a handful.</li>
+</ol>
+<p>Each measure alone finds the wrong things.</p>
+<ul>
+<li><strong>Frequency alone</strong> finds busy people: a dealer's rates
+page refreshing all day, a user's webmail, a sync client.</li>
+<li><strong>Rarity alone</strong> finds personal habits: one person's
+webmail or a niche supplier's site, visited often and irregularly.</li>
+<li><strong>Regularity alone</strong> finds software. Updaters,
+monitoring agents, licence checks and backup heartbeats run on timers
+set by a programmer, usually with no jitter at all. They are often
+<em>more</em> regular than a beacon. In the course's proxy file the most
+regular series of all belong to automated software the bank runs on
+purpose. Regularity is a property of automation, not of attacks.</li>
+</ul>
+<p>So a beaconing detection combines them: frequent <strong>and</strong>
+regular <strong>and</strong> rare. It also needs an
+<strong>allow-list</strong>: a list of approved destinations that a
+detection deliberately ignores, owned by a named team and reviewed. At
+the bank that is the list of approved destinations for automated and
+bulk traffic, such as the antivirus update service and the patch
+vendor's feed. An allow-list is a constant like any other: it carries an
+assumption (these destinations are trusted, and an attacker cannot
+easily use them), and when that assumption fails it becomes a blind
+spot.</p>
+<h3 id="measuring-regularity">Measuring regularity</h3>
+<p>The gap range is simple to compute and to explain, which is why the
+course's lab uses it. Its weakness is that one unusual gap decides the
+result. If a laptop sleeps for an hour at lunch, its beacon's largest
+gap becomes an hour and the range explodes, even though every other gap
+was steady. Measures that are less sensitive to one outlier include:</p>
+<ul>
+<li>the standard deviation of the gaps (how far gaps typically sit from
+their mean);</li>
+<li>the <strong>median absolute deviation</strong> (the middle value of
+each gap's distance from the median gap);</li>
+<li>the share of gaps that fall within a tolerance of the median gap,
+for example 90% within 60 seconds.</li>
+</ul>
+<p>Notice what the mean gap does not tell you. A pair whose gaps
+alternate between 10 seconds and 1,790 seconds has the same mean, 900,
+as a pair whose every gap is 900. The mean measures frequency again;
+regularity needs a measure of spread.</p>
+<h3 id="computing-gaps-in-spl">Computing gaps in SPL</h3>
+<p>The search below computes the three measurements for every pair,
+without deciding anything yet. It sorts the rows so that each pair's
+connections are in time order, uses <code>streamstats</code> to carry
+the previous row's time onto each row, and subtracts. Splunk's reference
+says that with <code>current=false</code> "the search uses the field
+value from the previous event". Its page on <code>last()</code> warns
+that the order in which events are seen "is not necessarily
+chronological order", which is why the search sorts first; test the
+result on known data before you trust it. <code>range()</code> "Returns
+the difference between the max and min values of the field
+specified."</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:proxy
+| sort 0 src_host dest_host _time
+| streamstats current=false last(_time) as prev_time by src_host dest_host
+| eval gap=_time-prev_time
+| stats count as connections range(gap) as gap_range min(_time) as first_seen max(_time) as last_seen by src_host dest_host</code></pre>
+<p>Rarity needs one more number per destination: how many different
+hosts contacted it.
+<code>eventstats dc(src_host) as hosts_for_dest by dest_host</code>,
+placed before the <code>stats</code>, adds it to every row. The lab asks
+you to assemble these pieces, with the bank's allow-list and its
+thresholds, into a full detection.</p>
+<h3 id="constants-and-their-blind-spots">Constants and their blind
+spots</h3>
+<p>The lab's rule uses three constants: a minimum number of connections
+in the day, a maximum gap range, and a maximum number of hosts for a
+destination to count as rare. They are this course's choices for a
+one-day sample, not industry values or product defaults. Each one hides
+an assumption, and each assumption is a way to miss a beacon:</p>
+<ul>
+<li><strong>Wide jitter.</strong> An implant whose interval varies by
+half or more of itself fails any tight gap range. Loosening the
+tolerance lets in the rates pages and the sync clients.</li>
+<li><strong>Long sleep.</strong> An implant that checks in every few
+hours never reaches the minimum count in one day. Looking across several
+days, and asking whether the pair appears every day, catches it at more
+cost.</li>
+<li><strong>A shared destination.</strong> Implants that call through a
+large content-delivery network or a popular cloud service share their
+destination host with many legitimate users, so the rarity test
+fails.</li>
+<li><strong>Traffic that avoids the proxy.</strong> Servers at the bank
+go direct through the edge firewalls for anything except approved vendor
+services, so a beacon from a server would not appear in the proxy log at
+all.</li>
+<li><strong>Late starters.</strong> A beacon that begins late in the day
+has had no time to reach the minimum count before the day's search
+runs.</li>
+</ul>
+<p>Finally, a rare, regular, frequent pair is a lead, not a verdict.
+Triage still has to find out which program on the host makes the
+requests, whether the user named in the rows was at the desk, and
+whether any other host touched the same destination, even once.</p>
+<h2 id="3-dns-tunnelling">3. DNS tunnelling</h2>
+<p><strong>DNS tunnelling</strong> is carrying data inside DNS queries
+and answers. The attacker registers a domain and runs its name server.
+The implant encodes data into the leftmost part of names under that
+domain, for example
+<code>&lt;encoded-data&gt;.t.attacker.example.net</code>, and asks the
+bank's resolver to look them up. The resolver forwards each lookup
+across the internet to the attacker's name server, which reads the data
+from the name and can reply with data of its own, for instance in a TXT
+record. The implant never connects to the attacker directly; the bank's
+own resolvers carry the traffic.</p>
+<p>A name is made of <strong>labels</strong>, the parts between the
+dots. In this course a query's <strong>first label</strong> is the text
+before its first dot, and its <strong>parent domain</strong> is
+everything after that dot. The DNS standard limits what a single query
+can carry: RFC 1035 sets "labels 63 octets or less" and "names 255
+octets or less". Moving even a small file therefore needs many queries,
+each with a long label that is different from the last. That gives the
+detection its signals:</p>
+<ul>
+<li><strong>long first labels</strong>, near the length limit;</li>
+<li><strong>many different labels</strong> under one parent domain, from
+one host;</li>
+<li><strong>a parent that few hosts use</strong>;</li>
+<li>often <strong>TXT</strong> queries, whose answers carry text.</li>
+</ul>
+<p>ATT&amp;CK's detection strategy for T1071.004, DET0400 "Behavioral
+Detection of DNS Tunneling and Application Layer Abuse", has an analytic
+(AN1124) that "Detects clients issuing DNS queries with high volume,
+long subdomain lengths, encoded payload patterns", and a Windows
+analytic (AN1121) with a mutable element
+<code>QueryLengthThreshold</code>, "Subdomain length for detecting
+base32/base64-encoded payloads". Its log sources are network sensor DNS
+logs and Sysmon events 3 and 22; a resolver's own query log is, again,
+the course's addition.</p>
+<p>Length alone is noisy, for a simple reason: legitimate software also
+puts data in names. Security products look up file hashes as names under
+a vendor domain, and cloud services put tenant identifiers or random
+tokens in host names. Those look like encoded data because they are
+encoded data. What separates them from a tunnel is usually how many
+hosts use the parent: a reputation service is queried by every machine
+that runs the product, a tunnel by one.</p>
+<p>At the bank, the DNS view has a practical limit as well. The internal
+DNS servers forward internet names to the internet provider's resolvers,
+and the SIEM receives no DNS query log. Session 03's lab estimated query
+logging on all four internal DNS servers at about 15.2 GB a day, above
+the bank's 10 GB rule for unapproved changes. Sysmon's DNS event (22) is
+not in the bank's Sysmon configurations. Until one of those changes, the
+worked detection below can run only on the test server's local
+export.</p>
+<h2 id="4-rare-destinations-and-data-leaving-through-the-proxy">4. Rare
+destinations and data leaving through the proxy</h2>
+<p>Exfiltration over the web usually means an upload: an HTTP request
+whose body is the stolen data, sent to a file-sharing service, a cloud
+storage bucket or a server the attacker runs. In a proxy log that shows
+as a request, often a POST, with a large <code>bytes_out</code> (bytes
+sent by the client), to a destination the organisation rarely uses.
+ATT&amp;CK's strategy for T1567.002 Exfiltration to Cloud Storage,
+DET0570, has a mutable element <code>ExfilVolumeThreshold</code> with
+the example "Data volume threshold (e.g., &gt;10MB in single
+session)".</p>
+<p>Two conditions do most of the work:</p>
+<ul>
+<li><strong>A size threshold.</strong> Uploads above a set number of
+bytes. A constant, and a blunt one.</li>
+<li><strong>Destination rarity.</strong> The number of internal hosts
+that contacted the destination in the period, as for beaconing. A file
+drop site used by one workstation is more interesting than the partner
+file exchange used by most of a department.</li>
+</ul>
+<p>The look-alikes are the organisation's legitimate bulk uploads:
+partner file exchanges, regulatory reporting, video-conference
+recordings, backups to a vendor. An allow-list handles the approved
+ones. Rarity handles services that many people use for work.</p>
+<p>The blind spots are the mirror image:</p>
+<ul>
+<li><strong>Slow exfiltration.</strong> Many small uploads, each under
+the threshold, add up to the same data. Summing <code>bytes_out</code>
+per host and destination over a day catches it at the price of more
+computation.</li>
+<li><strong>Popular services.</strong> An attacker who uploads to a
+widely used storage or collaboration service is not rare.</li>
+<li><strong>Broken fields.</strong> At the bank, any SIEM detection that
+reads the parsed <code>bytes_out</code> has been blind since 2026-10-14,
+because the parser writes zero. That is a <strong>silent
+failure</strong>: a detection that stops working, because its data
+stopped arriving, a field changed or the logic broke, without raising
+any error, so it appears healthy while detecting nothing. A data health
+check that alerts when a field stops being populated would have caught
+it.</li>
+</ul>
+<p>A different approach to rare destinations is the first-seen pattern
+from Lesson S04-L01: alert when a host contacts a destination that no
+host has contacted in the previous 30 days. It needs a stored history of
+destinations, which is a scale problem; Lesson S07-L04 builds the upload
+detection with one.</p>
+<h2 id="5-what-a-network-alert-must-hand-the-analyst">5. What a network
+alert must hand the analyst</h2>
+<p>Network detections are about hosts and destinations, but the
+analyst's questions are about people and programs. The alert should
+carry enough to start answering them:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Triage question</th>
+<th>Fields or context</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Which machine, and whose?</td>
+<td><code>src_host</code>, <code>src_ip</code>, the <code>user</code>
+values seen, the asset lookup</td>
+</tr>
+<tr class="even">
+<td>Where to?</td>
+<td><code>dest_host</code>, paths requested, response status, first time
+any host contacted it</td>
+</tr>
+<tr class="odd">
+<td>How much, how often?</td>
+<td>Connection count, gap range, first and last seen, total bytes
+out</td>
+</tr>
+<tr class="even">
+<td>What made the requests?</td>
+<td>Not in the proxy log: the host's EDR or Sysmon network events,
+matched by time</td>
+</tr>
+<tr class="odd">
+<td>Is anyone else involved?</td>
+<td>Every other host that contacted the destination, however few
+times</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two cautions apply to the <code>user</code> field. It is the account
+the proxy authenticated, which is not always the person at the keyboard:
+a workstation left logged on keeps making requests under its user's name
+after they have gone home. And a destination contacted once or twice by
+a second host is not proof that the second host is clean. It is a
+<strong>scoping lead</strong>: a fact outside the detection's result
+that a responder should check, because it may mean a second
+exposure.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice a workstation that sends many long, varied DNS queries under
+one parent domain that almost no other host uses, as a tunnelling
+channel would. This is T1071.004 Application Layer Protocol: DNS
+(Command and Control), and the same channel can carry exfiltrated data
+out.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>The resolver export <code>gmb-dns</code>, one day. Fields:
+<code>src_host</code> (the client that asked), <code>query_name</code>
+(lower case), <code>query_type</code> (A or TXT),
+<code>timestamp_utc</code>. The first label and parent are worked out
+from <code>query_name</code>. This file is not in the bank's SIEM, so
+the SPL below assumes the export has been loaded as the course's
+<code>de101:dns</code> source type.</p>
+<h3 id="logic">Logic</h3>
+<p>The search splits each name into its first label and its parent,
+counts how many hosts query each parent, keeps the long labels under
+rare parents, and keeps hosts with many of them. It uses
+<code>rex</code>, which supports "perl-compatible regular expressions
+(PCRE)", and <code>len()</code>.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:dns
+| rex field=query_name &quot;^(?&lt;first_label&gt;[^.]+)\.(?&lt;parent&gt;.+)$&quot;
+| eventstats dc(src_host) as hosts_for_parent by parent
+| where len(first_label)&gt;=30 AND hosts_for_parent&lt;3
+| stats count as long_queries dc(first_label) as distinct_labels values(query_type) as types min(_time) as first_seen max(_time) as last_seen by src_host parent
+| where long_queries&gt;=50
+| eval severity=&quot;high&quot;, mitre_technique=&quot;T1071.004&quot;</code></pre>
+<p>Applied to the course file (worked out from the CSV with a script,
+not run in Splunk), the logic selects one workstation and one parent
+domain: 160 long queries, every one with a different first label, all of
+type TXT, within about 35 minutes in the afternoon. Each condition
+matters. With the length test alone, 491 rows match. The rarity
+condition removes 319 of them: 193 reputation lookups from 30
+workstations under a security vendor's domain, and 126 tenant-identifier
+lookups under a parent queried by 31 hosts, 96 of them from one server.
+The volume condition removes the last 12: one workstation's long,
+random-looking image names under a photo-sharing domain.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>Sigma's standard modifiers cannot split a name into label and parent,
+and a single-event rule cannot count. The rule below selects the
+candidate rows (a first label of 30 characters or more); the rarity and
+the per-pair count stay in the SIEM query. The <code>logsource</code>
+values are the course's own, and the rule has not been converted.</p>
+<pre class="yaml"><code>title: DNS query with a long first label
+id: 5f0c2a8e-91d4-4b7a-8e36-2c4d7f1a9b05
+status: experimental
+description: DE 101 S07 worked detection, candidate rows. A first label of 30 or more characters. The per-host count under one parent and the rarity of the parent are not expressible here and are applied in the SIEM.
+logsource:
+    category: dns
+    product: gmb-course
+detection:
+    long_label:
+        query_name|re: &#39;^[^.]{30,}\.&#39;
+    condition: long_label
+fields:
+    - src_host
+    - query_name
+    - query_type
+tags:
+    - attack.command-and-control
+    - attack.t1071.004
+level: informational</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>30 characters.</strong> Long enough to pass ordinary host
+names, short enough to catch labels packed towards the 63-octet limit. A
+course constant for this sample; real tunnels can use shorter labels to
+hide.</li>
+<li><strong>50 long queries per host and parent.</strong> Moving data
+needs many queries. Fifty is well above the handful a person's browsing
+produces, and below what a tunnel moving even a small file needs. Also a
+course constant.</li>
+<li><strong>Fewer than 3 hosts.</strong> A legitimate service that
+encodes data in names is used by every host that runs it. Three is the
+course's line for this sample; a service installed on only one or two
+machines (a niche application) would still be a false positive.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>Slow or short tunnels</strong> that stay under 50 long
+queries in the window, or use labels under 30 characters.</li>
+<li><strong>Tunnels through a shared parent</strong>, such as a dynamic
+DNS provider many hosts use for other reasons.</li>
+<li><strong>Hosts that do not use the logged resolver.</strong> The
+export comes from one test server; lookups answered by the bank's other
+three internal DNS servers are not in it.</li>
+<li><strong>Lookups that bypass the bank's resolvers</strong>, for
+example sent over an encrypted channel to an outside resolver, which the
+internal resolver never sees.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A new security or cloud product, before it is installed on enough
+hosts to stop being rare.</li>
+<li>One machine running software that hashes local files into
+lookups.</li>
+<li>A developer testing a DNS-based tool.</li>
+</ul>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague measures the regularity of each host-destination pair by
+its mean gap and keeps pairs whose mean is between 5 and 60 minutes.
+What does this actually measure, and why will it miss the point of
+regularity?</li>
+</ol>
+<p>Answer: The mean gap is the period divided by the number of
+connections, so it measures frequency again. Two pairs with the same
+mean can be perfectly steady or wildly uneven (gaps alternating between
+seconds and half an hour). Regularity needs a measure of spread, such as
+the gap range or the standard deviation of the gaps.</p>
+<ol start="2" type="1">
+<li>Why does the worked detection need the "fewer than 3 hosts"
+condition as well as the label length?</li>
+</ol>
+<p>Answer: Legitimate services put encoded data in names too, such as
+file-hash lookups by a security product and tenant identifiers for a
+cloud service, so many long labels are benign. Those services are
+queried by many hosts, while a tunnel's parent domain is used by one or
+a few, so rarity separates them. Without it, every machine running such
+a product would look like a tunnel.</p>
+<ol start="3" type="1">
+<li>A proxy-based detection names a workstation and a destination. Why
+can the proxy log not tell you which program sent the requests, and
+where would you look?</li>
+</ol>
+<p>Answer: The proxy records the client host, the address and perhaps
+the authenticated user, not the process behind the request. The program
+comes from an endpoint source on that host, such as EDR network
+telemetry or Sysmon network connection events, matched by time and
+destination.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Allow-list</strong> — A list of approved values, such as
+destinations or programs, that a detection deliberately ignores; it is a
+constant with an owner, a stated assumption and a review date.</li>
+<li><strong>Beacon</strong> — A compromised host's repeated, scheduled
+contact with its controller, made to collect instructions or return
+data.</li>
+<li><strong>Command and control (C2)</strong> — The channel an attacker
+uses to send instructions to, and receive data from, systems they have
+compromised.</li>
+<li><strong>DNS query log</strong> — A resolver's record of name
+lookups, one row per query, with the client that asked, the name, the
+record type and the answer.</li>
+<li><strong>DNS tunnelling</strong> — Carrying data inside DNS queries
+and answers, usually by encoding it into the labels of names under a
+domain the attacker controls.</li>
+<li><strong>First label</strong> — In this course, the part of a DNS
+name before its first dot.</li>
+<li><strong>Gap range</strong> — The largest gap minus the smallest gap
+between consecutive connections of one host-destination pair; a simple
+measure of how regular the connections are.</li>
+<li><strong>Jitter</strong> — A random variation added to each interval
+of a beacon, so that the gaps between check-ins are not identical.</li>
+<li><strong>Label</strong> — One part of a DNS name between dots; RFC
+1035 limits each label to 63 octets.</li>
+<li><strong>Median absolute deviation</strong> — The middle value of the
+distances between each value and the median; a measure of spread that
+one outlier barely moves.</li>
+<li><strong>Parent domain</strong> — In this course, the part of a DNS
+name after its first dot.</li>
+<li><strong>Scoping lead</strong> — A fact outside a detection's result
+that a responder should check because it may widen the incident, such as
+a second host that contacted the same destination.</li>
+<li><strong>Silent failure</strong> — A detection that stops working,
+because its data stopped arriving, a field changed or the logic broke,
+without raising any error, so it appears healthy while detecting
+nothing.</li>
+<li><strong>Web proxy log</strong> — A proxy's record of web requests,
+one row per request, with the client, the user if authenticated, the
+destination, the path, the status and the bytes each way.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Proxy and DNS logs show which host talked to which destination, how
+often and how much; they do not show the program, and they are
+product-specific in their field names.</li>
+<li>Beaconing is frequent, regular and rare at the same time. Each
+property alone mostly finds ordinary software or ordinary habits, and
+automated benign traffic is often more regular than a beacon.</li>
+<li>DNS tunnelling shows as many long, different labels under one parent
+that few hosts use; length alone selects legitimate services that encode
+data in names.</li>
+<li>Uploads to rare destinations need a size threshold, an allow-list
+and rarity; slow exfiltration and popular services are their blind
+spots, and a broken field makes them silently blind.</li>
+<li><strong>Practical takeaway:</strong> combine conditions so that each
+one removes a known kind of look-alike, write down the assumption behind
+every threshold, and treat a regular, rare pair as a lead to triage, not
+a verdict.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Application Layer Protocol: Web Protocols</em> (T1071.001),
+MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1071/001/">https://attack.mitre.org/techniques/T1071/001/</a></li>
+<li><em>Detection of Web Protocol-Based C2 Over HTTP, HTTPS, or
+WebSockets</em> (DET0027), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0027/">https://attack.mitre.org/detectionstrategies/DET0027/</a></li>
+<li><em>Application Layer Protocol: DNS</em> (T1071.004), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1071/004/">https://attack.mitre.org/techniques/T1071/004/</a></li>
+<li><em>Behavioral Detection of DNS Tunneling and Application Layer
+Abuse</em> (DET0400), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0400/">https://attack.mitre.org/detectionstrategies/DET0400/</a></li>
+<li><em>Detection Strategy for Exfiltration to Cloud Storage</em>
+(DET0570), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/detectionstrategies/DET0570/">https://attack.mitre.org/detectionstrategies/DET0570/</a></li>
+<li><em>Domain names - implementation and specification</em> (RFC 1035),
+1987, IETF: <a
+href="https://www.rfc-editor.org/rfc/rfc1035.txt">https://www.rfc-editor.org/rfc/rfc1035.txt</a></li>
+<li><em>streamstats</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/streamstats</a></li>
+<li><em>Event order functions</em>, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/event-order-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/event-order-functions</a></li>
+<li><em>Aggregate functions</em>, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/aggregate-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/statistical-and-charting-functions/aggregate-functions</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S06-lab.html">← Lab 06 — Three detections on endpoint and authentication logs</a><a href="S07-L02.html">S07-L02 — Reading cloud audit logs: privilege, keys and logging →</a></nav></main></body></html>

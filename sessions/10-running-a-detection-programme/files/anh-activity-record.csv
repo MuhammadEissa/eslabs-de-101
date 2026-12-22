@@ -1,0 +1,38 @@
+record_id,start_utc,end_utc,record_type,subject,detail,recorded_by
+ACT-001,2027-01-25 00:00:00,2027-01-29 23:59:59,Change,WardVoice,CHG-ANH-2027-006. WardVoice dictation client installed for ten ward staff on 26 January by WardVoiceSetup.exe. The client keeps its files in the user's AppData\Local\Programs folder and registers a task there,Endpoint team
+ACT-002,2027-01-25 00:00:00,2027-01-25 23:59:59,Business travel,research.assoc04,Returning from a project meeting in the United Kingdom,Travel register
+ACT-003,2027-01-25 00:00:00,2027-01-26 23:59:59,Business travel,research.assoc02,Project meeting in the Netherlands,Travel register
+ACT-004,2027-01-25 00:00:00,2027-01-27 23:59:59,Business travel,doctor02,Conference in the United Kingdom,Travel register
+ACT-005,2027-01-25 00:00:00,2027-01-29 23:59:59,Leave,ward.nurse04,Annual leave,Leave register
+ACT-006,2027-01-25 04:00:00,2027-01-29 13:00:00,Standing exception,IT support,The support tool C:\Program Files (x86)\ITTools\assist.exe sends encoded PowerShell queries to the computer being helped,Exceptions list
+ACT-007,2027-01-25 06:00:00,2027-01-29 12:00:00,Standing exception,Procurement staff,The contract add-in for Word (ContractMerge) starts PowerShell with one fixed encoded command. Approved by the endpoint team in 2025; owner: procurement,Exceptions list
+ACT-008,2027-01-25 06:00:00,2027-01-29 12:00:00,Standing exception,Finance staff,The budget add-in for Excel (BudgetLink) starts PowerShell with an encoded command. The text changes with the cost centre and the month. Approved by the endpoint team in 2026; owner: finance,Exceptions list
+ACT-009,2027-01-25 10:00:00,2027-01-25 10:15:00,Purple team test,anh-wks-auh-012,PT-2027-001. Account pt.tester01. Word document that starts an encoded PowerShell command,Purple team
+ACT-010,2027-01-26 00:00:00,2027-01-28 23:59:59,Business travel,doctor05,Teaching visit to a hospital in Germany; shares slides with the hosts,Travel register
+ACT-011,2027-01-26 00:00:00,2027-01-28 23:59:59,Leave,lab.tech02,Annual leave,Leave register
+ACT-012,2027-01-26 03:00:00,2027-01-26 03:30:00,Service desk call,ward.clerk06,Printer on ward 4 out of toner,Service desk
+ACT-013,2027-01-26 04:40:00,2027-01-26 05:00:00,Service desk call,pharmacist02,"Phone screen broken, could not answer prompts at the start of the shift. Identity checked in person; phone replaced",Service desk
+ACT-014,2027-01-26 04:45:00,2027-01-26 05:00:00,Service desk call,doctor07,"Asked whether the mail system was being updated last night, because her phone kept asking for approval. No change was planned. Call closed",Service desk
+ACT-015,2027-01-26 07:00:00,2027-01-26 08:00:00,Change,it.cloud01,"CHG-ANH-2027-011. New access key for svc-imaging-archive, made by hand because the identity automation does not manage this user yet",Cloud team
+ACT-016,2027-01-26 08:20:00,2027-01-26 08:30:00,Service desk call,finance.clerk03,A spreadsheet from a supplier opened empty. Advised to ask the supplier for a new copy,Service desk
+ACT-017,2027-01-26 22:00:00,2027-01-26 23:00:00,Change,svc-spmigrate,"CHG-ANH-2027-008. Old policies library copied out for migration, from the Abu Dhabi data room",Collaboration team
+ACT-018,2027-01-27 00:00:00,2027-01-28 23:59:59,Roster,ward.nurse15,Not rostered,Ward rosters
+ACT-019,2027-01-27 00:00:00,2027-01-28 23:59:59,Business travel,proc.officer03,Supplier visit in Germany,Travel register
+ACT-020,2027-01-27 00:00:00,2027-01-29 23:59:59,Leave,hr.officer01,Annual leave,Leave register
+ACT-021,2027-01-27 00:00:00,2027-01-29 23:59:59,Leave,it.cloud02,Annual leave,Leave register
+ACT-022,2027-01-27 06:10:00,2027-01-27 06:20:00,Service desk call,research.assoc03,Colleagues say they answered her messages; she cannot see the answers in her inbox. Told to search her folders,Service desk
+ACT-023,2027-01-27 14:00:00,2027-01-27 18:30:00,Change,it.admin01,"CHG-ANH-2027-009. Monthly patch evening, six application servers at Al Ain, one after another",Server team
+ACT-024,2027-01-27 23:00:00,2027-01-27 23:30:00,Change,svc-vulnscan,"Weekly vulnerability scan of the application servers from anh-scan-01 (10.40.2.60), Wednesdays at 23:00 UTC",Server team
+ACT-025,2027-01-28 00:00:00,2027-01-29 23:59:59,Business travel,doctor09,Training course in the Netherlands,Travel register
+ACT-026,2027-01-28 00:00:00,2027-01-29 23:59:59,Roster,doctor11,"On call, on site at the Al Ain hospital",Ward rosters
+ACT-027,2027-01-28 00:00:00,2027-01-29 23:59:59,Roster,ward.nurse02,"Day shifts, ward 3, Abu Dhabi",Ward rosters
+ACT-028,2027-01-28 02:30:00,2027-01-28 03:30:00,Change,AnhDeploy,CHG-ANH-2027-010. The deployment agent registers its inventory task on six computers; the program is in C:\ProgramData\AnhDeploy,Endpoint team
+ACT-029,2027-01-28 04:20:00,2027-01-28 04:30:00,Service desk call,ward.nurse07,Her phone's sign-in history shows the United Kingdom. The mobile provider sends its data through an exit there,Service desk
+ACT-030,2027-01-28 05:50:00,2027-01-28 07:00:00,Service desk call,med.records02,Laptop replaced; the sync client copies the coding library to the new one,Service desk
+ACT-031,2027-01-28 06:00:00,2027-01-28 07:00:00,Change,it.admin02,CHG-ANH-2027-012. Certificate renewal on anh-clin-01 to anh-clin-05,Server team
+ACT-032,2027-01-28 09:05:00,2027-01-28 09:15:00,Purple team test,anh-wks-auh-012,PT-2027-002. Account pt.tester01. Task that runs a script from a public folder,Purple team
+ACT-033,2027-01-28 09:25:00,2027-01-28 09:35:00,Purple team test,anh-clin-03,PT-2027-003. Account pt.tester01. The same task command on an application server,Purple team
+ACT-034,2027-01-28 10:05:00,2027-01-28 10:30:00,Purple team test,anh-clin-01 to anh-clin-06,PT-2027-004. Account pt.tester01. Network logons to six application servers from anh-wks-auh-012,Purple team
+ACT-035,2027-01-29 04:30:00,2027-01-29 04:40:00,Service desk call,lab.tech03,"Uses a private VPN on her own laptop, with an exit in Germany. Asked to turn it off for work",Service desk
+ACT-036,2027-01-29 05:00:00,2027-01-29 05:10:00,Service desk call,research.assoc01,Came to the desk in Abu Dhabi to ask for more storage on her office computer,Service desk
+ACT-037,2027-01-29 07:30:00,2027-01-29 07:40:00,Service desk call,doctor03,"Prompts on her phone arrive late on ward 6, where the signal is weak",Service desk

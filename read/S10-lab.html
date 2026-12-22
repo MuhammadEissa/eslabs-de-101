@@ -1,0 +1,455 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Capstone — A detection pack for Al Noor Health | DE 101</title><meta name="description" content="Session 10: Running a Detection Programme"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/10-running-a-detection-programme/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 10: Running a Detection Programme</p><h1>Capstone — A detection pack for Al Noor Health</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/10-running-a-detection-programme/files/anh-process.csv" download>Program starts, 25 to 29 January 2027 (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-process.json" download>Program starts, 25 to 29 January 2027 (JSON lines)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-logon.csv" download>Server logons, 25 to 29 January 2027 (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-logon.json" download>Server logons, 25 to 29 January 2027 (JSON lines)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-signin.csv" download>Cloud sign-ins, 25 to 29 January 2027 (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-signin.json" download>Cloud sign-ins, 25 to 29 January 2027 (JSON lines)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-m365-audit.csv" download>Microsoft 365 audit, 25 to 29 January 2027 (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-m365-audit.json" download>Microsoft 365 audit, 25 to 29 January 2027 (JSON lines)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-cloudtrail.csv" download>AWS CloudTrail, 25 to 29 January 2027 (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-cloudtrail.json" download>AWS CloudTrail, 25 to 29 January 2027 (JSON lines)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-threat-report-a.txt" download>Threat report A, HSG-2027-006 (TXT)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-threat-report-b.txt" download>Threat report B, ANH-TI-2027-003 (TXT)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-asset-profile.csv" download>Al Noor Health asset profile (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-log-inventory.csv" download>Al Noor Health log inventory (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/anh-activity-record.csv" download>Activity record: open it after your detections have run (CSV)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/pack-template.txt" download>Capstone pack template (TXT)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/ads-template.txt" download>ADS documentation template: what each section needs (TXT)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/sigma-template.txt" download>Sigma rule template (TXT)</a></li><li><a href="../sessions/10-running-a-detection-programme/files/leadership-page-template.txt" download>Leadership page template (TXT)</a></li><li><a href="../sessions/10-running-a-detection-programme/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this capstone you will be able to:</p>
+<ul>
+<li><strong>DE101-S10-O1</strong> Define programme metrics that cannot
+be gamed easily: validated coverage, alert quality, time to detect,
+backlog age.</li>
+<li><strong>DE101-S10-O5</strong> Report to leadership: what we can
+detect, what we cannot, and what it would cost to change that.</li>
+</ul>
+<p>The capstone also uses the main skills of Sessions 02 to 09:
+requirements and priorities, the data audit, detection logic in SPL and
+Sigma, documentation, testing, tuning and correlation.</p>
+<p><strong>This is a take-home assessment.</strong> Two hours in class
+cover the briefing, a start on the data audit and the backlog together,
+and a clinic where you can ask questions. You finish the pack at home.
+<strong>It is due two weeks after the session.</strong></p>
+<p>The whole pack is about <strong>eight hours of work: two in class and
+about six at home</strong>, over the two weeks. That is an estimate:
+nobody has timed it. It assumes a spreadsheet and no scripts, and it
+uses the times that earlier sessions give for the same kind of work
+where they give one. As a guide:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Work</th>
+<th>Minutes</th>
+<th>Where the figure comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Reading the brief, the reports, the profile and the inventory</td>
+<td>30</td>
+<td>Estimate</td>
+</tr>
+<tr class="even">
+<td>1. Backlog, eight rows</td>
+<td>40</td>
+<td>Session 02's exercise</td>
+</tr>
+<tr class="odd">
+<td>2. Data audit, four findings and a change request</td>
+<td>35</td>
+<td>Session 03's lab</td>
+</tr>
+<tr class="even">
+<td>3. Five detections: logic and run 15, Sigma rule 15, judging and
+record 15 each</td>
+<td>225</td>
+<td>Sessions 04, 05 and 08</td>
+</tr>
+<tr class="odd">
+<td>3. One full ADS document</td>
+<td>20</td>
+<td>Session 05's lab</td>
+</tr>
+<tr class="even">
+<td>4. Tuning record for one detection</td>
+<td>30</td>
+<td>Session 08's lab</td>
+</tr>
+<tr class="odd">
+<td>5. Coverage map</td>
+<td>20</td>
+<td>Estimate</td>
+</tr>
+<tr class="even">
+<td>6. Leadership report</td>
+<td>40</td>
+<td>Estimate</td>
+</tr>
+<tr class="odd">
+<td>Putting the pack together, cutting it to length and checking it</td>
+<td>20</td>
+<td>Estimate</td>
+</tr>
+<tr class="even">
+<td><strong>Total</strong></td>
+<td><strong>460, or about 7 hours 40 minutes</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Plan for the full eight hours, and spread them: the first detection
+usually takes longest. If one part takes twice its time, submit what you
+have and say what is missing. A complete, modest pack is worth more than
+three perfect detections.</p>
+<p>The final exam is separate and is not part of these hours.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Al Noor Health is a fictional hospital group in the UAE, with
+hospitals in Abu Dhabi and Al Ain. You are its detection engineer for
+this assignment. Two reports have arrived in one week. One describes
+data theft and encryption at hospital groups in the region. The other,
+from Al Noor's own threat intelligence lead, describes the takeover of
+staff cloud accounts at health organisations.</p>
+<p>Al Noor's leadership has asked three questions. What would we see if
+this happened to us? What would we miss? What would it cost to change
+that?</p>
+<p>You have the two reports, a profile of the systems, an inventory of
+the logs, and one working week of events. Your answer is a detection
+pack: the evidence, and one page that a hospital director can read.</p>
+<p>Session 02's exercise, Session 03's lab and the Al Noor examples of
+earlier lessons are good models for the form of each part. The data and
+the reports here are new. Score every behaviour again from this
+evidence, even where an earlier lesson scored a similar one.</p>
+<h2 id="before-you-start">Before you start</h2>
+<p><strong>Files.</strong> Download these from this lesson's
+resources.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>anh-threat-report-a.txt</code>,
+<code>anh-threat-report-b.txt</code></td>
+<td>The two reports, with numbered paragraphs</td>
+</tr>
+<tr class="even">
+<td><code>anh-asset-profile.csv</code></td>
+<td>Al Noor's asset groups, ratings and existing detections, one row
+each</td>
+</tr>
+<tr class="odd">
+<td><code>anh-log-inventory.csv</code></td>
+<td>The log sources: what is recorded, from how many systems, and what
+is not</td>
+</tr>
+<tr class="even">
+<td><code>anh-process</code></td>
+<td>Program starts: workstations from the EDR agent, clinical
+application servers from Windows event 4688</td>
+</tr>
+<tr class="odd">
+<td><code>anh-logon</code></td>
+<td>Windows events 4624 and 4625 from the clinical application
+servers</td>
+</tr>
+<tr class="even">
+<td><code>anh-signin</code></td>
+<td>Entra ID sign-ins</td>
+</tr>
+<tr class="odd">
+<td><code>anh-m365-audit</code></td>
+<td>The Microsoft 365 unified audit log</td>
+</tr>
+<tr class="even">
+<td><code>anh-cloudtrail</code></td>
+<td>Management events of the AWS account</td>
+</tr>
+<tr class="odd">
+<td><code>anh-activity-record.csv</code></td>
+<td>Changes, tests, travel, leave, rosters and service desk calls.
+<strong>Do not open it yet</strong></td>
+</tr>
+<tr class="even">
+<td><code>pack-template.txt</code></td>
+<td>The form that you fill in and submit, with a budget for each
+part</td>
+</tr>
+<tr class="odd">
+<td><code>ads-template.txt</code>, <code>sigma-template.txt</code>,
+<code>leadership-page-template.txt</code></td>
+<td>What each section of the ADS document needs, the form of a Sigma
+rule, and the leadership page</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each of the five event files comes as CSV and as JSON lines, with the
+same <code>event_id</code> values. Each is an extract: a sample of
+workstations and staff, and not the whole organisation. The column names
+are the course's flat versions of the sources' own names.</p>
+<p><strong>Time window.</strong> Monday 25 to Friday 29 January 2027,
+whole days in UTC. All times in the files are UTC, in
+<code>timestamp_utc</code>, written <code>YYYY-MM-DD HH:MM:SS</code>.
+Gulf Standard Time is UTC+4.</p>
+<p><strong>The environment.</strong></p>
+<ul>
+<li>The clinical network is 10.40.0.0/16. IT administration workstations
+are in 10.12.0.0/16, office workstations in 10.16.0.0/16, and the
+imaging network is 10.44.0.0/16.</li>
+<li>Al Noor's own internet addresses are 203.0.113.20 and 203.0.113.21.
+Staff at home sign in from 192.0.2.0/24. <code>Location</code> is a
+two-letter country code.</li>
+<li>In <code>anh-signin</code>, <code>ResultType</code> 0 is a success.
+In this file, 50074 means that the user did not pass the second factor,
+and 50126 means a wrong password. The file holds one row for each missed
+prompt.</li>
+<li>The deployment agent,
+<code>C:\Program Files\AnhDeploy\agent.exe</code>, sends encoded
+PowerShell to every computer each day.</li>
+<li>Al Noor's SIEM licence allows 200 GB of logs a day. The inventory
+gives the daily volume of each source.</li>
+<li>In AWS, the role <code>anh-identity-automation</code> creates access
+keys for other users as its normal work.</li>
+</ul>
+<p><strong>Course choices, to check in your own logs before you write a
+rule on them:</strong> the meaning of the two sign-in codes and the one
+row for each missed prompt; the <code>RecordType</code> numbers on inbox
+rule rows in <code>anh-m365-audit</code>; the <code>errorCode</code>
+value <code>AccessDeniedException</code> in
+<code>anh-cloudtrail</code>.</p>
+<p><strong>The order of work.</strong> Write and run each detection
+<strong>before</strong> you open the activity record, and note what it
+raised. Then use the record to judge the alerts. The record is evidence
+for triage. It is not a way to find the activity, and a detection
+written from the answer proves nothing.</p>
+<p><strong>The counting rule.</strong></p>
+<ol type="1">
+<li>Judge each alert as <strong>of concern</strong> or <strong>not of
+concern</strong>. An alert is of concern when the activity it shows was
+not Al Noor's own approved work, or was a planned purple team test of
+that behaviour.</li>
+<li>Use the activity record as evidence. It is not complete, and an
+entry missing from it proves nothing alone.</li>
+<li>When the files cannot settle an alert, mark it
+<strong>unsettled</strong> and name what you would check. That is a good
+answer, not a failure. Keep unsettled alerts in the total and show how
+many there are.</li>
+<li>Precision is the alerts of concern divided by all alerts. Give both
+counts.</li>
+<li>State what one alert is, for example one event, or one account and
+hour.</li>
+</ol>
+<p><strong>Working without a SIEM.</strong> You do not need Splunk. A
+spreadsheet is enough.</p>
+<ul>
+<li><em>A rule on single events.</em> Use filters, and a helper column
+where you need one. Filters in most spreadsheets ignore letter case;
+check yours.</li>
+<li><em>A count in an hour.</em> Add a column that joins the account and
+the first 13 characters of <code>timestamp_utc</code>, and make a pivot
+on it.</li>
+<li><em>A sliding window.</em> Sort by account and time, turn the time
+into a real date-time column, and use <code>COUNTIFS</code>.</li>
+<li><em>A number of different values</em>, such as hosts. Remove
+duplicates in a copy before the pivot.</li>
+<li><strong>Delete rows in a copy; do not only filter them, before a
+pivot.</strong> A pivot usually counts the hidden rows too.</li>
+<li>Import <code>timestamp_utc</code> as text if your spreadsheet
+changes the format.</li>
+</ul>
+<p>If you prefer a script in any language, use it, and say so in the
+record.</p>
+<p><strong>Mark what you have not run.</strong> Write SPL and Sigma as
+finished logic. If you have not run the SPL or converted the Sigma rule,
+say so. Nobody loses marks for that.</p>
+<p><strong>Gaps count.</strong> Where the inventory shows that the data
+for a behaviour is missing or partial, record the gap, its effect and
+the change to request. A gap reported honestly earns the marks for that
+row. A detection claimed over missing data does not.</p>
+<p><strong>Your own work.</strong> Do the pack alone. You may discuss
+methods with others, but not results. Use only Al Noor Health and the
+files given: no real names, employers, rules or logs.</p>
+<h2 id="tasks">Tasks</h2>
+<h3 id="task-1-the-prioritised-backlog">Task 1: the prioritised
+backlog</h3>
+<p>Read both reports. Take out the behaviours that a detection could
+look for, and leave indicators and background aside. Score them all in
+your working file. Then put the <strong>eight highest</strong> into the
+pack, one row each: scope, source paragraph, ATT&amp;CK technique,
+existing coverage, the four factor values and one short reason for each.
+The reasons for relevance, impact and data name a report paragraph, an
+asset group or a log source. The reason for effort names the work.</p>
+<p>Use the Session 02 scheme without changes:</p>
+<ul>
+<li>priority score = 2 × relevance + 2 × impact + data availability +
+effort, each from 1 to 3;</li>
+<li>bands P1 15 to 18, P2 11 to 14, P3 6 to 10;</li>
+<li>ties: the higher sum of relevance and impact first, then the higher
+data availability.</li>
+</ul>
+<p>Check each behaviour against the asset profile: does Al Noor run that
+system, how is it rated, and what covers it now? Say in one line what
+you left out, with the reason.</p>
+<h3 id="task-2-the-data-audit">Task 2: the data audit</h3>
+<p>For each behaviour on the backlog, find the log source in the
+inventory. Is the behaviour recorded? From how many of the systems in
+scope? With the facts that the logic needs? Work through them all, and
+put only the <strong>four findings that matter most</strong> into the
+pack: what the inventory shows, the effect on which behaviour, and the
+action. At most one of the four may be a source that is complete.</p>
+<p>Then write <strong>one logging change request</strong> for the gap
+that matters most to your backlog. If the audit changes a data
+availability score, change it in Task 1.</p>
+<p>In class, start Tasks 1 and 2 together. The first one tells you what
+to look for in the inventory, and the second corrects your scores.</p>
+<h3 id="task-3-five-detections">Task 3: five detections</h3>
+<p>Choose <strong>five behaviours</strong> from your backlog that the
+files let you test. Take the priority into account, and say why you
+chose these five. <strong>At least one of the five must combine more
+than one event or more than one file</strong>, for example a count, a
+sequence or several signals about one account.</p>
+<p>For each one, fill in the short record of the pack template:</p>
+<ol type="1">
+<li>State the requirement: what it should select, on which systems or
+accounts, and what one alert is.</li>
+<li>Write the detection in <strong>SPL</strong>. End it with the fields
+an analyst needs.</li>
+<li>Write it in <strong>Sigma</strong>, from
+<code>sigma-template.txt</code>. Where Sigma cannot express the logic,
+add a description that says what the rule selects instead.</li>
+<li>Give each threshold, window, list and path its reason, and name one
+blind spot and one false positive.</li>
+<li>Run the logic on the files, by filter, pivot or script. Record what
+it raised, with the first <code>event_id</code> of each alert or group.
+Check one <strong>near miss</strong>: activity that is close to the
+behaviour and must not alert.</li>
+<li>Only then open the activity record and judge the alerts. If you
+tuned the detection, give the counts before and after.</li>
+</ol>
+<p><strong>A blind spot</strong> is an action or a system that your
+rule, as written, would not raise. <strong>A false positive</strong> is
+a kind of legitimate activity that meets every condition of the rule. A
+reader must be able to check both from your conditions or the log
+inventory.</p>
+<p>Then write the full <strong>ADS document, all nine sections, for one
+of the five</strong>. You choose which. <code>ads-template.txt</code>
+says what each section needs. Its Validation section asks for counts
+only; the <code>event_id</code> values stay in the record.</p>
+<p>If a detection raises nothing, or raises hundreds of alerts, find out
+why before you go on. Check the logic first, and then the data. The
+version you submit may still raise work that is not of concern, as long
+as you show it.</p>
+<h3 id="task-4-the-tuning-record">Task 4: the tuning record</h3>
+<p>Take <strong>one</strong> of your five, tune it with evidence, and
+write the full record. Give the figures before and after, the exact
+conditions of each change, the reason, the blind spot it opens and a
+review date with an owner. Show that every alert of concern survives.
+Record one easy exclusion that you <strong>rejected</strong>, and what
+it would have lost or hidden.</p>
+<p>If you find a false positive that you cannot exclude safely, keep it
+and document it.</p>
+<h3 id="task-5-the-coverage-map">Task 5: the coverage map</h3>
+<p>Write one line for each of your eight backlog rows, whether you built
+a detection or not. Give the systems or accounts that send the data, of
+those in scope, the last test, the level from 0 to 3, why it is not
+higher, and the next step. A test on a week of sample files is a test of
+the logic. Think about which level that supports.</p>
+<h3 id="task-6-the-leadership-report">Task 6: the leadership report</h3>
+<p>Write one page of at most 350 words for Al Noor's leadership, from
+<code>leadership-page-template.txt</code>: the decision you need, what
+we can detect and what shows it, what we cannot, and what it would cost
+to change that. Every count of behaviours, alerts, systems or accounts
+comes from your own pack. Costs, days and dates are new on this page:
+mark each as an estimate or a proposal, or say which file it comes
+from.</p>
+<p>End the page with <strong>two programme metrics</strong> from Lesson
+S10-L01 that leadership should follow. For each, give today's value as
+counts, or say that it cannot be measured yet and what is missing. Say
+how it could be gamed, and name the second number that would show
+it.</p>
+<h2 id="what-to-submit">What to submit</h2>
+<p>The Al Noor Health pack: backlog, data audit, five documented and
+tested detections (each given in SPL and in Sigma), a tuning record, a
+coverage map and a one-page leadership report.</p>
+<p><strong>The form.</strong> Fill in <code>pack-template.txt</code>,
+delete the lines that start with <code>#</code>, and paste the whole
+pack into the <strong>Capstone deliverable</strong> practical as one
+answer. You cannot attach files.</p>
+<p><strong>The limit.</strong> One answer holds at most <strong>20,000
+characters</strong>, counting spaces and line ends. Text beyond that is
+lost, and you may see no warning. That is the only hard limit. Aim for
+<strong>18,000</strong>. The template gives each part a budget:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Characters, at most</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Backlog, with the title lines</td>
+<td>2,150</td>
+</tr>
+<tr class="even">
+<td>2. Data audit</td>
+<td>1,250</td>
+</tr>
+<tr class="odd">
+<td>3. Five detections and one ADS document</td>
+<td>11,000</td>
+</tr>
+<tr class="even">
+<td>4. Tuning record</td>
+<td>700</td>
+</tr>
+<tr class="odd">
+<td>5. Coverage map</td>
+<td>1,000</td>
+</tr>
+<tr class="even">
+<td>6. Leadership report</td>
+<td>1,900</td>
+</tr>
+<tr class="odd">
+<td><strong>Total</strong></td>
+<td><strong>18,000</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Write in notes. The budgets are a guide: a part that runs over loses
+no marks, as long as the whole pack fits. <strong>A detection record of
+1,900 to 2,100 characters is normal</strong>, and about half of it is
+the SPL and the Sigma rule. The ADS document takes about 1,400. In
+ordinary short sentences, Part 3 can reach about 12,000, and the 2,000
+characters between the target and the limit are there for that. To
+count, use a text editor or a word processor that shows characters with
+spaces, or put the text into cells and use <code>LEN</code>. Many tools
+leave out the line ends, so add one character for each line, about 300
+in all.</p>
+<p><strong>Your working files stay with you.</strong> Keep your
+spreadsheets, scripts, full backlog and notes until you have your mark.
+They are not submitted and not marked, but you will want them if your
+instructor asks how you reached a count.</p>
+<p><strong>Before you submit,</strong> check that:</p>
+<ul>
+<li>every behaviour has the same name in every part;</li>
+<li>every exclusion has a reason and a blind spot;</li>
+<li>alerts that you could not settle are marked unsettled, with what you
+would check;</li>
+<li>at least one detection combines more than one event or more than one
+file;</li>
+<li>the pack says which SPL and Sigma you have not run or
+converted;</li>
+<li>after pasting, the last line in the box is END OF PACK.</li>
+</ul>
+<p>Your instructor marks the pack on the published rubric, out of 100.
+The pass mark is 70. You need no particular choice of five behaviours to
+pass, or to earn full marks.</p>
+<h2 id="if-you-have-splunk">If you have Splunk</h2>
+<p>This part is optional and earns no extra marks. Load the JSON lines
+files into the index <code>de101</code> with the source types
+<code>de101:anh_process</code>, <code>de101:anh_logon</code>,
+<code>de101:anh_signin</code>, <code>de101:anh_m365</code> and
+<code>de101:anh_cloudtrail</code>, and take <code>_time</code> from
+<code>timestamp_utc</code> as UTC. These names are the course's
+suggestion. Set the time range of your search to the week of the files.
+The course has not run any search for this lab in Splunk, so compare
+your results with a filter or a pivot.</p>
+<h2 id="references">References</h2>
+<ul>
+<li>MITRE, <em>ATT&amp;CK Enterprise Matrix</em>, content v20.1 at the
+time of writing (Dec 2026): <a
+href="https://attack.mitre.org/matrices/enterprise/">https://attack.mitre.org/matrices/enterprise/</a></li>
+<li>SigmaHQ, <em>Sigma Specification</em>, v2.1.0: <a
+href="https://github.com/SigmaHQ/sigma-specification">https://github.com/SigmaHQ/sigma-specification</a></li>
+<li>Palantir, <em>Alerting and Detection Strategies Framework</em>: <a
+href="https://github.com/palantir/alerting-detection-strategy-framework">https://github.com/palantir/alerting-detection-strategy-framework</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S10-L05.html">← S10-L05 — Reporting to Leadership, and Your Next Steps</a></nav></main></body></html>

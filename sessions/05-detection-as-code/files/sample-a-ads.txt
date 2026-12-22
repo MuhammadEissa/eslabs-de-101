@@ -1,0 +1,78 @@
+DE 101 Session 05 lab: review sample A, ADS documentation
+===========================================================
+Written for the course. Review it with review-checklist.txt, together with sample-a-rule.txt.
+
+Detection: Repeated failed unlocks by one account on one workstation
+Rule file: sample-a-rule.txt
+Author: Gulf Meridian Bank detection engineering     Date: 2026-12-18
+
+Goal
+----
+Detect someone repeatedly failing to unlock a bank workstation that is locked with another person's
+session, which suggests they are trying to guess the password of the person who walked away.
+
+Categorization
+--------------
+Credential Access / Brute Force (T1110), ATT&CK v20.1.
+
+Strategy Abstract
+-----------------
+The detection reads Windows Security event 4625 (an account failed to log on) from bank workstations,
+whose host names start GMB-WKS-, and keeps failures of logon type 7, which Microsoft's logon type list
+gives as an unlock. A correlation rule counts these failures for each workstation and account, and alerts
+when there are five or more within 15 minutes. No enrichment is added in the rule; the SIEM adds the
+asset and identity context. False positives are kept down by the threshold, which sits above the bank's
+normal level of mistyped unlocks.
+
+Technical Context
+-----------------
+When a user locks a workstation and walks away, anyone at the desk sees the unlock screen for that
+user's session. In the bank's logs a failed unlock appears as event 4625 with logon type 7 on the
+workstation itself, with the account in TargetUserName and the workstation in host. A person
+mistyping their own password usually fails once or twice and then succeeds. The bank's normal level is
+at most three failed unlocks for one account on one workstation in 15 minutes, so five or more is
+unusual. An alert means a run of failures at one desk for one account: the responder should find out
+who was at the desk at that time (badge records, branch or floor manager) and whether the account's
+owner was away from it.
+
+Blind Spots and Assumptions
+---------------------------
+- Threshold of 5 failed unlocks. Assumes a person mistyping their own password rarely fails five times
+  running. Evidence: measured; the normal maximum is 3. If false, real users raise alerts. Review
+  30 days after release, then quarterly.
+- Window of 15 minutes. Assumes a guessing attempt at a desk happens in one sitting. If false, slow
+  guessing is missed. Review with the threshold.
+- Host prefix GMB-WKS-. Assumes the bank's naming standard for workstations. Review when the naming
+  standard changes.
+- Blind spot: someone who guesses four times, waits and guesses again later stays under the threshold.
+- Blind spot: workstations that do not send their Security log to the SIEM are not covered.
+- Blind spot: guessing a password somewhere other than the unlock screen, such as a network logon or a
+  remote desktop session, is not logon type 7 and is not selected.
+
+False Positives
+---------------
+- A user who has just changed their password and keeps typing the old one at the unlock screen: the
+  account's password change date (from the directory) is shortly before the alert, and the owner confirms
+  it was them.
+- A user whose keyboard layout was changed (for example, Arabic and English layouts switched) and who
+  types the right password in the wrong layout: the owner confirms it, usually at their own desk.
+
+Validation
+----------
+Positive test: on a test workstation named in the GMB-WKS- standard, sign in with a test account, lock
+the session, then type a wrong password at the unlock screen five times within two minutes. Pass: one
+alert for the test workstation and the test account within one run of the detection.
+
+Priority
+--------
+Medium.
+
+Response
+--------
+1. Check the alert's workstation, account and the times of the failures.
+2. Contact the account's owner or their manager: was the owner away from the desk, and do they know who
+   was at it?
+3. Check for a successful unlock or logon on the same workstation after the failures.
+4. If the owner did not cause the failures and a success followed, treat the account as compromised:
+   escalate to the SOC lead within 30 minutes and ask IT to reset the password.
+5. If the owner caused them (for example after a password change), record the reason and close as benign.

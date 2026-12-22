@@ -1,0 +1,494 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S01-L03 — Indicators, behaviours and the Pyramid of Pain | DE 101</title><meta name="description" content="Session 01: Detection Engineering Fundamentals"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/01-detection-engineering-fundamentals/S01-L03-indicators-behaviours-and-the-pyramid-of-pain.md">View on GitHub</a></div></div><main><p class="ses">Session 01: Detection Engineering Fundamentals</p><h1>S01-L03 — Indicators, behaviours and the Pyramid of Pain</h1><h2 id="overview">Overview</h2>
+<p>Every threat report ends with a list of hashes, IP addresses and
+domains, and most SOCs load that list into a watchlist and call it
+detection. Sometimes that is the right call. Often it buys a few days of
+protection against an attacker who will change those values before
+lunch. This lesson uses David Bianco's Pyramid of Pain to compare
+indicator-based and behaviour-based detections, so that you can say what
+a detection will cost an attacker to evade, and what it will cost you to
+run.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S01-O3</strong> Use the Pyramid of Pain to compare
+indicator-based and behaviour-based detections</li>
+</ul>
+<h2 id="1-indicators-and-behaviours">1. Indicators and behaviours</h2>
+<p>You know what an IOC is; this course pins down three neighbouring
+words. An <strong>observable</strong> is any fact that can be seen in
+data, such as a hash, an address, a process name or a command line; most
+observables describe normal activity. An <strong>indicator of compromise
+(IOC)</strong> is an observable associated with malicious activity, such
+as the hash of a known malicious file or an address used for
+<strong>command and control (C2)</strong>, the channel an attacker uses
+to send instructions to, and receive data from, systems they have
+compromised.</p>
+<p>An <strong>indicator-based detection</strong> alerts when a specific
+known-bad value appears in the data: this hash, this address, this
+domain, this file name. Its logic is a match against a list.</p>
+<p>A <strong>behaviour-based detection</strong> alerts on a pattern of
+activity that an attack needs to perform, whatever the specific values
+involved: for example, an office application starting a command
+interpreter, a service installed from a temporary folder, or many failed
+logons followed by a success from the same source. Its logic describes
+what is happening, not which file or address is doing it.</p>
+<p>The difference is not about the data source. The same endpoint
+process events can feed both kinds. An indicator-based detection on
+process events asks "is this the hash on our list?"; a behaviour-based
+one asks "is this a process doing something an attacker needs to
+do?".</p>
+<p>Both kinds have a place, and the rest of this lesson is about knowing
+which place. The tool for that is the Pyramid of Pain.</p>
+<h2 id="2-the-pyramid-of-pain">2. The Pyramid of Pain</h2>
+<p>The <strong>Pyramid of Pain</strong> is David J Bianco's model, first
+published on his blog in March 2013 and revised in January 2014, that
+ranks types of indicator by how much difficulty it causes an attacker
+when defenders detect and respond to them. Bianco wrote it after a large
+public release of indicators in early 2013, when he noticed that
+organisations were loading the lists but, in his words, "almost no one
+is using them effectively". His starting point was this:</p>
+<blockquote>
+<p>"The entire point of detecting indicators is to respond to them" —
+David J Bianco, <em>The Pyramid of Pain</em>, 2013</p>
+</blockquote>
+<p>The pyramid has six levels. From the wide base to the narrow top, as
+named in Bianco's post:</p>
+<pre class="text"><code>                      /\
+                     /  \          TTPs                       (red)
+                    /----\
+                   /      \        Tools                      (yellow)
+                  /--------\
+                 /          \      Network &amp; Host Artifacts   (yellow)
+                /------------\
+               /              \    Domain Names               (green, lighter)
+              /----------------\
+             /                  \  IP Addresses               (green)
+            /--------------------\
+           /                      \ Hash Values
+          /------------------------\</code></pre>
+<p><em>Course diagram drawn from the text of Bianco's post; it is not
+his artwork.</em> The colours are the ones his text gives. The text does
+not give one for hash values, the level he added in 2014.</p>
+<p>Two features carry the meaning. The <strong>width</strong> of each
+level reflects how many such indicators there are: there are enormous
+numbers of hashes and IP addresses, far fewer distinct attacker
+behaviours. The <strong>colour</strong> runs from green at the base,
+where denying an indicator costs the attacker almost nothing, to red at
+the top, where it costs them the most. Bianco's summary:</p>
+<blockquote>
+<p>"the amount of pain you cause an adversary depends on the types of
+indicators you are able to make use of" — David J Bianco, 2013</p>
+</blockquote>
+<p>The levels, with Bianco's reasoning in this course's words:</p>
+<ol type="1">
+<li><strong>Hash values.</strong> A hash, such as SHA-1 or MD5,
+identifies one exact file. Bianco calls hashes the most accurate type of
+indicator, because two different files almost never share a hash. But
+changing a single bit of the file produces a completely different hash.
+In his words, "It is so easy for hash values to change, and there are so
+many of them around" that many may not be worth tracking.</li>
+<li><strong>IP addresses.</strong> Every network attack needs addresses,
+so they are the most basic indicator, and there are a great many of
+them. "Any reasonably advanced adversary can change IP addresses
+whenever it suits them, with very little effort."</li>
+<li><strong>Domain names.</strong> Slightly more effort for the attacker
+to replace, because a domain has to be registered, paid for and hosted,
+but in practice still not hard.</li>
+<li><strong>Network and host artifacts.</strong> Bianco defines network
+artifacts as "Observables caused by adversary activities on your
+network", such as URI patterns, C2 information embedded in a protocol or
+a distinctive HTTP User-Agent value, and host artifacts as observables
+caused by adversary activity on hosts, such as registry keys, files
+dropped in particular places or the names and descriptions of malicious
+services. This is the first level where the attacker feels it: they have
+to go back, work out how they were caught, and change their
+tooling.</li>
+<li><strong>Tools.</strong> "Software used by the adversary to
+accomplish their mission", mostly software they bring with them.
+Detecting a tool however it is configured forces the attacker to find or
+build a replacement and learn to use it. Bianco suggests that fuzzy
+hashes, which stay similar when a file changes moderately, probably fit
+better here than at the hash values level, and puts here signatures that
+still match a file after moderate changes.</li>
+<li><strong>Tactics, techniques and procedures (TTPs).</strong> How the
+adversary goes about their mission, from reconnaissance to exfiltration.
+Detecting at this level means detecting the behaviour itself, not the
+tool used to perform it. His example is detecting Pass-the-Hash attacks
+themselves, "perhaps by inspecting Windows logs", rather than any one
+tool that performs them. "From a pure effectiveness standpoint, this
+level is your ideal", because it forces the attacker into "the most
+time-consuming thing possible: learn new behaviors".</li>
+</ol>
+<p>The British spelling in this course is "artefact"; the level name
+keeps Bianco's spelling.</p>
+<h3
+id="indicator-based-and-behaviour-based-on-the-pyramid">Indicator-based
+and behaviour-based on the pyramid</h3>
+<p>The bottom three levels are almost always indicator-based detections:
+a list of values. The top level is behaviour-based by definition. The
+middle two are mixed. A detection for one exact file name dropped by one
+malware family is indicator-based and sits at host artifacts; a
+detection for the way a whole class of tools communicates is closer to
+behaviour. That is why the pyramid is more useful than a simple
+"indicators bad, behaviours good" rule: it lets you place a detection on
+a scale and argue about where it sits.</p>
+<p>Bianco's post uses "TTPs" in the broad everyday sense of "how the
+attacker operates". MITRE ATT&amp;CK, the public knowledge base of
+attacker behaviour that Session 02 teaches, gives tactics and techniques
+narrower meanings and catalogues them with identifiers; for example,
+PowerShell is the ATT&amp;CK sub-technique T1059.001, under Command and
+Scripting Interpreter, in the Execution tactic.</p>
+<h2 id="3-one-intrusion-six-levels">3. One intrusion, six levels</h2>
+<p>Here is an intrusion at Gulf Meridian Bank, written for this course,
+and the detection available at each level of the pyramid.</p>
+<p>A finance user, Samir Haddad, opens a document attached to an email
+that claims to be a supplier invoice. The document starts PowerShell
+with an encoded command. PowerShell downloads a remote access tool from
+<code>update-check.example.net</code>, which resolves to
+<code>203.0.113.45</code>. The tool is saved as
+<code>svchelper.exe</code> in Samir's user profile folder, adds a
+scheduled task named "Edge Update Helper" to restart itself, and
+connects out every few minutes using an unusual HTTP User-Agent
+string.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Level</th>
+<th>Detection available</th>
+<th>What the attacker must do to evade it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Hash values</td>
+<td>Alert when the SHA-256 of <code>svchelper.exe</code> appears in
+endpoint process events</td>
+<td>Recompile or alter one byte. The next victim gets a new hash</td>
+</tr>
+<tr class="even">
+<td>IP addresses</td>
+<td>Alert on any connection to <code>203.0.113.45</code></td>
+<td>Move the server or put it behind a different address, often within
+minutes</td>
+</tr>
+<tr class="odd">
+<td>Domain names</td>
+<td>Alert on any lookup or request for
+<code>update-check.example.net</code></td>
+<td>Register another domain</td>
+</tr>
+<tr class="even">
+<td>Network and host artifacts</td>
+<td>Alert on the distinctive User-Agent string; alert on a scheduled
+task named "Edge Update Helper"</td>
+<td>Change the string or the task name in the tool's configuration,
+after working out which one gave them away</td>
+</tr>
+<tr class="odd">
+<td>Tools</td>
+<td>Alert on the remote access tool by characteristics that survive
+recompiling, such as its communication protocol</td>
+<td>Find or build a different remote access tool, and learn to use
+it</td>
+</tr>
+<tr class="even">
+<td>TTPs</td>
+<td>Alert when an office application starts a script interpreter; alert
+when PowerShell runs with an encoded command from a user session; alert
+when a program in a user profile folder creates a scheduled task</td>
+<td>Change how they get code running, how they hide commands and how
+they persist: a change of method, not of a value</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read the right-hand column from top to bottom. The effort it
+describes grows from seconds to days or weeks. That is the "pain" in the
+name.</p>
+<p>Now read the table again as a defender. The bottom rows are cheap to
+build, almost never wrong when they fire, and will probably never fire
+again after this intrusion, because the next one will use different
+values. The top rows take real work, will raise some alerts on
+legitimate activity, and will keep working against the next intrusion
+and the one after, because the attacker still needs to get code running,
+hide commands and persist.</p>
+<h2 id="4-comparing-the-two-kinds-in-practice">4. Comparing the two
+kinds in practice</h2>
+<p>The pyramid describes the attacker's cost. A detection engineer also
+has to weigh the defender's cost. The comparison looks like this:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Indicator-based</th>
+<th>Behaviour-based</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Precision when it fires</td>
+<td>Very high for a fresh, accurate indicator</td>
+<td>Lower: legitimate activity can share the behaviour</td>
+</tr>
+<tr class="even">
+<td>How long it stays useful</td>
+<td>Short; shortest at the base of the pyramid</td>
+<td>Long; the behaviour stays necessary for the attacker</td>
+</tr>
+<tr class="odd">
+<td>Effort to build</td>
+<td>Low: load the list, match the field</td>
+<td>Higher: understand the behaviour, the data and the normal activity
+it resembles</td>
+</tr>
+<tr class="even">
+<td>Effort to maintain</td>
+<td>Constant feeding and expiry of lists</td>
+<td>Tuning exclusions as the environment changes</td>
+</tr>
+<tr class="odd">
+<td>Catches unknown variants</td>
+<td>No: only what is on the list</td>
+<td>Yes, if they share the behaviour</td>
+</tr>
+<tr class="even">
+<td>Context for the analyst</td>
+<td>"This matched intelligence report X"</td>
+<td>Needs explanation: why this behaviour matters here</td>
+</tr>
+<tr class="odd">
+<td>Data needed</td>
+<td>Usually a single field in one source</td>
+<td>Often several fields, sometimes several sources</td>
+</tr>
+</tbody>
+</table></div>
+<p>Neither column wins outright. The question is which one fits the
+requirement.</p>
+<h3 id="reading-two-detections">Reading two detections</h3>
+<p>Session 04 teaches SPL properly; here are two short searches to read,
+not to write. Both run against Gulf Meridian Bank's endpoint process
+data, using field names from the Splunk Common Information Model (CIM),
+a shared set of field names that Splunk content uses so that searches
+work across different log sources. In the CIM's Endpoint data model,
+<code>process_name</code> is the process's file name,
+<code>process</code> is its full command string,
+<code>parent_process_name</code> is the file name of the process that
+started it, <code>user</code> is the account and <code>dest</code> is
+the endpoint.</p>
+<p>The first is indicator-based, at the host artifacts level: it looks
+for the remote access tool by the file name it used in this intrusion. A
+file name dropped on a host is one of Bianco's examples of a host
+artifact; it is not a Tools-level detection, because it recognises one
+name, not the tool however it is configured.</p>
+<pre class="spl"><code>index=gmb_endpoint process_name=&quot;svchelper.exe&quot;
+| stats count by dest, user, process</code></pre>
+<p>It selects process events whose file name is
+<code>svchelper.exe</code>, then returns one row for each distinct
+combination of endpoint, user and command line, with a count. It will be
+precise for as long as the attacker keeps that name, which is until they
+read the incident report or rename the file.</p>
+<p>The second is behaviour-based, at the TTP level: it looks for
+PowerShell run with an encoded command.</p>
+<pre class="spl"><code>index=gmb_endpoint process_name=&quot;powershell.exe&quot; process=&quot;*-EncodedCommand*&quot;
+| stats count by dest, user, parent_process_name, process</code></pre>
+<p>It selects PowerShell process events whose command line contains
+<code>-EncodedCommand</code> anywhere (Splunk documents the asterisk as
+a wildcard that matches "an unlimited number of characters in a
+string"), then returns one row, with a count, for each distinct
+combination of endpoint, user, parent process and command line. Splunk
+also advises against wildcards at the start of a term, because they are
+slow; Session 04 deals with search cost. Microsoft documents that this
+parameter "Accepts a base-64-encoded string version of a command."
+Hiding a command this way is a behaviour, and it does not depend on
+which tool or file name the attacker uses. It will also raise alerts on
+some legitimate administration and software deployment scripts that use
+encoding, which the detection's documentation must name and the tuning
+stage must handle.</p>
+<h3 id="a-behaviour-detection-can-still-be-built-brittlely">A behaviour
+detection can still be built brittlely</h3>
+<p>The second search is behaviour-based in intent but has a weakness in
+how it is written: it depends on one written form of one parameter.
+PowerShell is flexible about how a command line is written. Microsoft's
+documentation for the PowerShell executable states, for example, that
+"All parameters are case-insensitive", and the same behaviour can reach
+the command line in more than one form. Whether a match is
+case-sensitive differs between tools: Splunk's documentation states that
+"By default, searches are case-insensitive", but other query languages
+and rule formats have their own rules, and case is only one of the ways
+a command line can vary. A detection that recognises only one written
+form has quietly slid back down the pyramid: it now detects a spelling,
+which the attacker can change as easily as a file name. Session 04
+teaches how to allow for the different ways a command line can be
+written, and Session 06 asks which observable is the most resilient for
+a technique.</p>
+<p>The lesson for now: placing a detection on the pyramid is about what
+it really depends on, not about what it is called. Ask "what would the
+attacker have to change for this to miss?". If the answer is "one
+string", the detection is near the base, whatever its title says.</p>
+<h2 id="5-using-the-pyramid-well">5. Using the pyramid well</h2>
+<h3 id="indicators-still-earn-their-place">Indicators still earn their
+place</h3>
+<p>None of this means indicators are useless. Indicator-based detections
+are the right choice when:</p>
+<ul>
+<li><strong>Speed matters more than durability.</strong> When an
+intelligence partner shares indicators from an active campaign against
+UAE banks this week, loading them today is cheap and may catch the
+campaign before a behaviour detection could be built.</li>
+<li><strong>You need to search backwards.</strong> Indicators are
+excellent for asking "did this ever touch us?" across historical data,
+which is hunting or incident response rather than detection.</li>
+<li><strong>The indicator is high in the pyramid.</strong> A network
+artifact that is hard for a tool family to change, or a signature that
+survives recompiling, can last for months.</li>
+</ul>
+<p>When you do use indicators, give them the same discipline as any
+other detection: a source, a date added and an <strong>expiry
+date</strong>, after which the indicator is removed or reviewed. A
+watchlist that only grows becomes a list of addresses that now belong to
+someone else entirely, and every alert on them is a false positive.</p>
+<h3 id="read-intelligence-against-the-pyramid">Read intelligence against
+the pyramid</h3>
+<p>Bianco's advice was to read every new intelligence report against the
+pyramid, asking of every paragraph whether it contains something you can
+detect and where it falls. In practice, a threat report usually contains
+two kinds of material:</p>
+<ul>
+<li><strong>The appendix</strong>: hashes, addresses, domains. Easy to
+load, short-lived.</li>
+<li><strong>The narrative</strong>: how the attacker got in, what they
+ran, how they moved and persisted. Harder to turn into detections, and
+far more durable.</li>
+</ul>
+<p>Most teams use the appendix and ignore the narrative. A detection
+engineer reads the narrative and writes requirements from it. Session 02
+teaches that method on full threat reports.</p>
+<h3 id="layer-do-not-choose">Layer, do not choose</h3>
+<p>A mature detection set uses several levels for the same threat. For
+the Gulf Meridian Bank intrusion above, a sensible set would be: the
+campaign's indicators loaded with a 30-day expiry for fast, precise
+matches; a host artifact detection for the scheduled task name, accepted
+as short-lived; and two TTP-level detections for script interpreters
+started by office applications and for encoded PowerShell from user
+sessions, tuned for the bank's own administration scripts. If the
+attacker changes their values, the TTP detections still fire. If the TTP
+detections are tuned too far one week, the indicators may still catch a
+known campaign.</p>
+<h3 id="what-the-pyramid-does-not-tell-you">What the pyramid does not
+tell you</h3>
+<p>The pyramid is a model of attacker cost. It is silent on several
+things a detection engineer has to judge separately:</p>
+<ul>
+<li><strong>Whether you have the data.</strong> A TTP-level detection
+that needs command-line logging is worthless on servers where it is
+switched off.</li>
+<li><strong>How noisy the behaviour is in your environment.</strong>
+Encoded PowerShell may be rare at one bank and routine at another where
+a deployment tool uses it thousands of times a day.</li>
+<li><strong>Whether the detection is well built.</strong> As the
+encoded-command example showed, a detection can target a TTP and still
+depend on one string.</li>
+</ul>
+<p>Lesson S01-L05 brings these together into the properties of a good
+detection.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A threat intelligence feed sends Gulf Meridian Bank 400 new IP
+addresses a week linked to a phishing campaign. The SOC adds them to a
+watchlist that alerts on any connection. Where does this sit on the
+Pyramid of Pain, and what one control would most improve it?</li>
+</ol>
+<p>Answer: At IP addresses, near the base: cheap for the attacker to
+change and short-lived. The most important improvement is an expiry date
+on each address, so that the list does not keep alerting on addresses
+that have since been reassigned to legitimate users. The longer-term
+improvement is a behaviour detection for the campaign's method.</p>
+<ol start="2" type="1">
+<li>A detection alerts when a scheduled task named "Edge Update Helper"
+is created. Is it indicator-based or behaviour-based, and what would the
+attacker have to change to evade it?</li>
+</ol>
+<p>Answer: Indicator-based, at the host artifacts level. The attacker
+only has to change the task name in the tool's configuration. A
+behaviour-based alternative would alert on a scheduled task created by a
+program running from a user profile folder, whatever its name.</p>
+<ol start="3" type="1">
+<li>A colleague says, "Our detection for encoded PowerShell is
+TTP-level, so it can't be evaded easily." What question should you ask
+before agreeing?</li>
+</ol>
+<p>Answer: What exactly the detection depends on. If it matches one
+exact spelling of the encoding parameter, the attacker can evade it by
+writing the command line differently, so in practice it detects a
+string, not the behaviour. Ask what the attacker would have to change
+for it to miss.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Behaviour-based detection</strong> — A detection that alerts
+on a pattern of activity an attack needs to perform, whatever the
+specific values (file, address, name) involved.</li>
+<li><strong>Command and control (C2)</strong> — The channel an attacker
+uses to send instructions to, and receive data from, systems they have
+compromised.</li>
+<li><strong>Common Information Model (CIM)</strong> — Splunk's shared
+set of data models and field names that lets searches work across
+different log sources.</li>
+<li><strong>Indicator-based detection</strong> — A detection that alerts
+when a specific known-bad value, such as a hash, IP address, domain or
+file name, appears in the data.</li>
+<li><strong>Indicator expiry date</strong> — The date after which an
+indicator in a watchlist is removed or reviewed, because indicators low
+on the Pyramid of Pain go stale quickly.</li>
+<li><strong>Indicator of compromise (IOC)</strong> — An observable that
+has been associated with malicious activity, such as the hash of a known
+malicious file or an address used for command and control.</li>
+<li><strong>Observable</strong> — Any fact that can be seen in data,
+such as a file hash, an address, a process name or a command line; most
+observables describe normal activity.</li>
+<li><strong>Pyramid of Pain</strong> — David J Bianco's model (2013,
+revised 2014) that ranks six types of indicator, from hash values up to
+TTPs, by how much difficulty it causes an attacker when defenders detect
+and respond to them.</li>
+<li><strong>Tactics, techniques and procedures (TTPs)</strong> — How an
+attacker goes about their mission, from reconnaissance to exfiltration;
+the top level of the Pyramid of Pain.</li>
+<li><strong>Watchlist</strong> — A list of values, such as hashes,
+addresses or domains from threat reports, that a detection alerts on
+when they appear in the data.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Indicator-based detections match known-bad values; behaviour-based
+detections match what the attack has to do. The same data can feed
+both.</li>
+<li>The Pyramid of Pain ranks six indicator types by attacker cost: hash
+values, IP addresses, domain names, network and host artifacts, tools,
+and TTPs at the top.</li>
+<li>Low levels are precise, cheap and short-lived; high levels are
+durable but noisier and harder to build.</li>
+<li>Place a detection by what it really depends on: a behaviour
+detection that matches one exact string has slid down the pyramid.</li>
+<li><strong>Practical takeaway:</strong> for any detection, ask "what
+would the attacker have to change for this to miss?". Use indicators for
+speed, with an expiry date, and build TTP-level detections for what must
+keep working.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li>David J Bianco, <em>The Pyramid of Pain</em>, 2013 (revised 2014),
+Enterprise Detection &amp; Response blog: <a
+href="https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html">https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html</a></li>
+<li><em>Wildcards</em> (Search Manual 10.9), Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/wildcards">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/wildcards</a></li>
+<li><em>Use CASE() and TERM() to match phrases</em> (Search Manual
+10.9), Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/use-case-and-term-to-match-phrases">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/search-primer/use-case-and-term-to-match-phrases</a></li>
+<li><em>about_PowerShell_exe</em> (Windows PowerShell 5.1), Microsoft
+Learn: <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1</a></li>
+<li><em>Endpoint data model</em> (CIM 8.9), Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/endpoint">https://help.splunk.com/en/splunk-enterprise/common-information-model/8.9/data-models/endpoint</a></li>
+<li><em>MITRE ATT&amp;CK</em> (Enterprise, v20.1, 2026), The MITRE
+Corporation: <a
+href="https://attack.mitre.org/">https://attack.mitre.org/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S01-L02.html">← S01-L02 — The detection lifecycle</a><a href="S01-L04.html">S01-L04 — Reading an existing alert →</a></nav></main></body></html>

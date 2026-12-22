@@ -1,0 +1,74 @@
+event_id,timestamp_utc,source,host,user,image,command_line,method,dest_host,bytes_out
+GMB9-SEQ-000001,2027-01-19 04:17:12,proxy,GMB-WKS-DXB-021,ops.analyst12,,,POST,translate.example.org,18417
+GMB9-SEQ-000002,2027-01-19 04:24:02,proxy,GMB-WKS-DXB-012,fin.analyst07,,,GET,www.example.com,47593
+GMB9-SEQ-000003,2027-01-19 04:27:06,proxy,GMB-WKS-AUH-022,treasury05,,,POST,cdn.static-lib.example.net,13382
+GMB9-SEQ-000004,2027-01-19 04:31:29,proxy,GMB-WKS-AUH-031,fin.analyst11,,,GET,search.example.net,86791
+GMB9-SEQ-000005,2027-01-19 04:31:49,proxy,GMB-WKS-DXB-019,it.support03,,,POST,search.example.net,40002
+GMB9-SEQ-000006,2027-01-19 04:32:14,sysmon,GMB-WKS-DXB-054,ops.analyst10,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000007,2027-01-19 04:40:48,sysmon,GMB-WKS-DXB-004,teller.dxb01,C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE,"""C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE""",,,
+GMB9-SEQ-000008,2027-01-19 04:43:09,sysmon,GMB-WKS-DXB-054,ops.analyst10,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000009,2027-01-19 04:48:13,proxy,GMB-WKS-AUH-027,risk.analyst04,,,GET,meet.videoconf.example.com,82630
+GMB9-SEQ-000010,2027-01-19 04:51:03,proxy,GMB-WKS-DXB-054,ops.analyst10,,,POST,translate.example.org,84641
+GMB9-SEQ-000011,2027-01-19 04:59:36,sysmon,GMB-WKS-DXB-008,teller.dxb04,C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE,"""C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE""",,,
+GMB9-SEQ-000012,2027-01-19 05:01:33,proxy,GMB-WKS-AUH-031,fin.analyst11,,,GET,translate.example.org,56058
+GMB9-SEQ-000013,2027-01-19 05:01:42,proxy,GMB-WKS-DXB-021,ops.analyst12,,,POST,translate.example.org,81009
+GMB9-SEQ-000014,2027-01-19 05:03:24,sysmon,GMB-WKS-AUH-006,teller.auh01,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000015,2027-01-19 05:16:35,proxy,GMB-WKS-DXB-004,teller.dxb01,,,GET,www.example.com,24862
+GMB9-SEQ-000016,2027-01-19 05:18:05,proxy,GMB-WKS-DXB-049,sec.nadia,,,GET,portal.ministry.example.org,89259
+GMB9-SEQ-000017,2027-01-19 05:24:54,proxy,GMB-WKS-DXB-012,fin.analyst07,,,GET,translate.example.org,46640
+GMB9-SEQ-000018,2027-01-19 05:31:17,sysmon,GMB-WKS-AUH-011,treasury01,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -encrypt -in C:\Users\treasury01\Documents\month-rates -out C:\Users\treasury01\Documents\month-rates.gmba",,,
+GMB9-SEQ-000019,2027-01-19 05:34:13,proxy,GMB-WKS-DXB-021,ops.analyst12,,,GET,translate.example.org,4756
+GMB9-SEQ-000020,2027-01-19 05:47:02,proxy,GMB-WKS-AUH-018,treasury02,,,POST,store.cloudbox.example.net,1904552
+GMB9-SEQ-000021,2027-01-19 06:05:04,sysmon,GMB-WKS-DXB-054,ops.analyst10,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000022,2027-01-19 06:05:40,sysmon,GMB-WKS-AUH-038,compliance03,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -encrypt -in C:\Users\compliance03\Documents\policy-pack -out C:\Users\compliance03\Documents\policy-pack.gmba",,,
+GMB9-SEQ-000023,2027-01-19 06:40:32,sysmon,GMB-WKS-DXB-008,teller.dxb04,C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE,"""C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE""",,,
+GMB9-SEQ-000024,2027-01-19 06:42:03,sysmon,GMB-WKS-AUH-031,fin.analyst11,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000025,2027-01-19 06:44:36,sysmon,GMB-WKS-DXB-049,sec.nadia,C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE,"""C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE""",,,
+GMB9-SEQ-000026,2027-01-19 07:08:47,proxy,GMB-WKS-AUH-006,teller.auh01,,,POST,mail.gmb.example.com,30542
+GMB9-SEQ-000027,2027-01-19 07:09:33,sysmon,GMB-WKS-AUH-027,risk.analyst04,C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE,"""C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE""",,,
+GMB9-SEQ-000028,2027-01-19 07:18:05,sysmon,GMB-WKS-DXB-021,ops.analyst12,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000029,2027-01-19 07:22:02,proxy,GMB-WKS-DXB-049,sec.nadia,,,POST,www.example.com,67662
+GMB9-SEQ-000030,2027-01-19 07:44:09,proxy,GMB-WKS-AUH-031,fin.analyst11,,,GET,search.example.net,17818
+GMB9-SEQ-000031,2027-01-19 07:49:01,sysmon,GMB-WKS-AUH-027,risk.analyst04,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000032,2027-01-19 07:52:18,proxy,GMB-WKS-AUH-038,compliance03,,,POST,send.largefile.example.org,2904411
+GMB9-SEQ-000033,2027-01-19 08:03:55,sysmon,GMB-WKS-AUH-022,treasury05,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000034,2027-01-19 08:08:23,proxy,GMB-WKS-DXB-008,teller.dxb04,,,POST,meet.videoconf.example.com,81198
+GMB9-SEQ-000035,2027-01-19 08:14:22,sysmon,GMB-WKS-AUH-039,risk.analyst05,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -encrypt -in C:\Users\risk.analyst05\Documents\limits-q4 -out C:\Users\risk.analyst05\Documents\limits-q4.gmba",,,
+GMB9-SEQ-000036,2027-01-19 08:15:12,proxy,GMB-WKS-DXB-012,fin.analyst07,,,POST,mail.gmb.example.com,41557
+GMB9-SEQ-000037,2027-01-19 08:16:45,proxy,GMB-WKS-DXB-032,callcentre.agent03,,,GET,weather.example.com,48554
+GMB9-SEQ-000038,2027-01-19 08:17:36,proxy,GMB-WKS-DXB-049,sec.nadia,,,POST,search.example.net,45223
+GMB9-SEQ-000039,2027-01-19 08:41:09,proxy,GMB-WKS-AUH-039,risk.analyst05,,,POST,share.filedrop.example.com,3218840
+GMB9-SEQ-000040,2027-01-19 08:54:30,proxy,GMB-WKS-AUH-022,treasury05,,,GET,portal.ministry.example.org,3987
+GMB9-SEQ-000041,2027-01-19 08:56:33,sysmon,GMB-WKS-DXB-032,callcentre.agent03,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000042,2027-01-19 09:00:47,proxy,GMB-WKS-DXB-032,callcentre.agent03,,,POST,www.example.com,71161
+GMB9-SEQ-000043,2027-01-19 09:16:53,sysmon,GMB-WKS-DXB-021,ops.analyst12,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000044,2027-01-19 09:20:05,sysmon,GMB-WKS-DXB-040,hr.officer03,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -in C:\Users\hr.officer03\Documents\course-photos -out C:\Users\hr.officer03\Documents\course-photos.gmba",,,
+GMB9-SEQ-000045,2027-01-19 09:20:11,sysmon,GMB-WKS-AUH-006,teller.auh01,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000046,2027-01-19 09:29:16,proxy,GMB-WKS-AUH-031,fin.analyst11,,,GET,portal.ministry.example.org,83324
+GMB9-SEQ-000047,2027-01-19 09:29:23,sysmon,GMB-WKS-DXB-004,teller.dxb01,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000048,2027-01-19 09:33:51,proxy,GMB-WKS-DXB-040,hr.officer03,,,POST,upload.design-studio.example.com,4120775
+GMB9-SEQ-000049,2027-01-19 09:52:27,proxy,GMB-WKS-DXB-019,it.support03,,,GET,cdn.static-lib.example.net,58270
+GMB9-SEQ-000050,2027-01-19 10:01:02,proxy,GMB-WKS-DXB-049,sec.nadia,,,GET,meet.videoconf.example.com,82900
+GMB9-SEQ-000051,2027-01-19 10:02:30,sysmon,GMB-WKS-AUH-008,risk.analyst01,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -encrypt -in C:\Users\risk.analyst01\Documents\partner-returns -out C:\Users\risk.analyst01\Documents\partner-returns.gmba",,,
+GMB9-SEQ-000052,2027-01-19 10:10:10,sysmon,GMB-WKS-AUH-006,teller.auh01,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000053,2027-01-19 10:15:12,proxy,GMB-WKS-AUH-008,risk.analyst01,,,POST,files.gmb-partner.example.com,6880120
+GMB9-SEQ-000054,2027-01-19 10:17:05,proxy,GMB-WKS-AUH-027,risk.analyst04,,,POST,portal.ministry.example.org,60438
+GMB9-SEQ-000055,2027-01-19 10:17:29,proxy,GMB-WKS-DXB-008,teller.dxb04,,,POST,search.example.net,80726
+GMB9-SEQ-000056,2027-01-19 10:31:09,proxy,GMB-WKS-AUH-022,treasury05,,,GET,www.example.com,37632
+GMB9-SEQ-000057,2027-01-19 10:33:23,proxy,GMB-WKS-DXB-012,fin.analyst07,,,GET,meet.videoconf.example.com,76464
+GMB9-SEQ-000058,2027-01-19 10:51:57,sysmon,GMB-WKS-DXB-004,teller.dxb01,C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE,"""C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE""",,,
+GMB9-SEQ-000059,2027-01-19 10:55:22,proxy,GMB-WKS-DXB-032,callcentre.agent03,,,GET,www.example.com,23205
+GMB9-SEQ-000060,2027-01-19 10:57:41,proxy,GMB-WKS-DXB-004,teller.dxb01,,,GET,weather.example.com,30232
+GMB9-SEQ-000061,2027-01-19 11:04:48,proxy,GMB-WKS-AUH-028,compliance04,,,POST,dropzone.lawfirm.example.org,2210964
+GMB9-SEQ-000062,2027-01-19 11:26:33,sysmon,GMB-WKS-AUH-028,compliance04,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -encrypt -in C:\Users\compliance04\Documents\case-notes -out C:\Users\compliance04\Documents\case-notes.gmba",,,
+GMB9-SEQ-000063,2027-01-19 11:34:32,proxy,GMB-WKS-AUH-006,teller.auh01,,,GET,search.example.net,11379
+GMB9-SEQ-000064,2027-01-19 11:38:37,proxy,GMB-WKS-DXB-019,it.support03,,,GET,search.example.net,2572
+GMB9-SEQ-000065,2027-01-19 11:43:43,proxy,GMB-WKS-DXB-012,fin.analyst07,,,POST,news.example.org,35069
+GMB9-SEQ-000066,2027-01-19 11:55:06,proxy,GMB-WKS-DXB-004,teller.dxb01,,,POST,news.example.org,61118
+GMB9-SEQ-000067,2027-01-19 12:01:01,proxy,GMB-WKS-AUH-031,fin.analyst11,,,POST,weather.example.com,55700
+GMB9-SEQ-000068,2027-01-19 12:02:45,proxy,GMB-WKS-DXB-004,teller.dxb01,,,GET,weather.example.com,38815
+GMB9-SEQ-000069,2027-01-19 12:08:44,sysmon,GMB-WKS-AUH-017,hr.officer04,C:\Program Files\Meridian\Archiver\gmb-archiver.exe,"""C:\Program Files\Meridian\Archiver\gmb-archiver.exe"" -encrypt -in C:\Users\hr.officer04\Documents\leave-forms -out C:\Users\hr.officer04\Documents\leave-forms.gmba",,,
+GMB9-SEQ-000070,2027-01-19 12:12:43,sysmon,GMB-WKS-AUH-031,fin.analyst11,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000071,2027-01-19 12:15:19,sysmon,GMB-WKS-DXB-019,it.support03,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,
+GMB9-SEQ-000072,2027-01-19 12:19:27,proxy,GMB-WKS-AUH-017,hr.officer04,,,POST,forms.survey-tool.example.net,240318
+GMB9-SEQ-000073,2027-01-19 12:44:38,sysmon,GMB-WKS-DXB-054,ops.analyst10,C:\Program Files\Meridian\Reporting\mreport.exe,"""C:\Program Files\Meridian\Reporting\mreport.exe""",,,

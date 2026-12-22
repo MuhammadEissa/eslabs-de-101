@@ -1,0 +1,659 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S05-L04 — Automated checks before release | DE 101</title><meta name="description" content="Session 05: Detection as Code"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/05-detection-as-code/S05-L04-automated-checks-before-release.md">View on GitHub</a></div></div><main><p class="ses">Session 05: Detection as Code</p><h1>S05-L04 — Automated checks before release</h1><h2 id="overview">Overview</h2>
+<p>A reviewer's attention is an expensive check and an easy one to
+waste. If a rule does not even parse, has no id, or stops firing on the
+one event it was built for, a machine can say so in seconds, before
+anyone reads it. This lesson describes the three kinds of automated
+check that teams run on every change, what each one catches and what
+none of them can catch, and shows the output of real checks run on this
+course's rules.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S05-O4</strong> Describe what automated checks catch
+before release: syntax, required metadata, unit tests against sample
+events</li>
+</ul>
+<h2 id="1-what-automated-checks-are-for">1. What automated checks are
+for</h2>
+<p>An <strong>automated check</strong> is a test that a program runs on
+a detection change without a person, giving a pass or a fail. In a
+detection-as-code workflow the checks run every time a change is
+proposed, and a failing check stops the change until it is fixed. They
+are part of Session 01's test and release stages: they do not replace
+testing the detection against real behaviour, and they do not replace
+review.</p>
+<p>Teams group their checks in many ways. This course uses three layers,
+each catching a different kind of mistake:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Question it answers</th>
+<th>Typical mistakes it catches</th>
+<th>What it cannot tell you</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Syntax</td>
+<td>Can a tool read the file as a valid rule?</td>
+<td>Broken indentation, an unclosed quote, an unknown modifier, a
+missing condition, an invalid value for a fixed field</td>
+<td>Whether the rule means anything sensible</td>
+</tr>
+<tr class="even">
+<td>Required metadata</td>
+<td>Does the file carry everything the team requires, in the right
+form?</td>
+<td>No id, a reused id, no date, no technique tag, no level, no false
+positives, a missing ADS document or section</td>
+<td>Whether the metadata is true</td>
+</tr>
+<tr class="odd">
+<td>Unit tests against sample events</td>
+<td>Does the rule fire on the events it must catch and stay silent on
+the events it must not?</td>
+<td>Logic that misses the behaviour, an exclusion that is too wide, a
+case or quoting error, a wrong threshold</td>
+<td>Whether the sample events look like production data, and whether the
+data reaches the SIEM at all</td>
+</tr>
+</tbody>
+</table></div>
+<p>The right-hand column is the reason review still matters. A rule can
+pass every check in this table and still select the wrong thing, because
+the checks only test what someone thought to write down.</p>
+<h2 id="2-syntax-checks">2. Syntax checks</h2>
+<p>The first check is that the file is valid YAML and a valid Sigma
+rule. Sigma's specification makes <code>title</code>,
+<code>logsource</code> and <code>detection</code> mandatory and fixes
+the allowed values of some fields: five values for <code>status</code>,
+five for <code>level</code>, the modifiers in the appendix. A tool can
+check all of that.</p>
+<p>sigma-cli has a <code>check</code> command that does it. Its own help
+text, in version 4.2.0, still describes it as "not yet implemented", but
+on 22 December 2026 it ran and reported. Here is what it said about
+small, deliberate mistakes made in copies of the administrative-tools
+rule from Lesson S05-L02 (sigma-cli 4.2.0, pySigma 2.5.0; the course's
+own run):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Mistake made in a copy of the rule</th>
+<th>What <code>sigma check</code> reported</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>level: severe</code></td>
+<td>"'severe' is not a valid Sigma rule level"</td>
+</tr>
+<tr class="even">
+<td>The <code>condition</code> line deleted</td>
+<td>"Sigma rule must contain at least one condition"</td>
+</tr>
+<tr class="odd">
+<td>`Image</td>
+<td>endwith<code>instead of</code>Image</td>
+</tr>
+<tr class="even">
+<td>The condition line indented two spaces too far</td>
+<td>A YAML syntax error</td>
+</tr>
+<tr class="odd">
+<td><code>falsepositive:</code> instead of
+<code>falsepositives:</code></td>
+<td>"No validation issues found"</td>
+</tr>
+</tbody>
+</table></div>
+<p>The last row matters. Sigma allows "arbitrary custom fields", so a
+misspelt optional key is simply a new custom field, and a syntax check
+passes it. The rule now has no false-positive list, and only a metadata
+check that requires <code>falsepositives</code> would notice.</p>
+<p>This course's own content checks do something similar for the Sigma
+rules it ships as text files: they read each rule as YAML and confirm
+that <code>title</code>, <code>logsource</code> and
+<code>detection</code> are present, and that <code>detection</code> has
+a <code>condition</code>. That is a syntax check, and only that.</p>
+<h2 id="3-required-metadata">3. Required metadata</h2>
+<p>Sigma makes most fields optional because the format serves many
+teams. A team that runs detections as code decides which optional fields
+it requires, and writes that decision down as a <strong>metadata
+policy</strong>: the list of fields every rule in its repository must
+carry, and the form each must take.</p>
+<p>Gulf Meridian Bank's policy, which is this course's example rather
+than any standard, requires:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field or file</th>
+<th>Required form</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>id</code></td>
+<td>A version 4 UUID, not used by any other rule in the repository</td>
+</tr>
+<tr class="even">
+<td><code>title</code>, <code>description</code></td>
+<td>Present, not empty, the title under 256 characters</td>
+</tr>
+<tr class="odd">
+<td><code>status</code></td>
+<td>One of the specification's five values; <code>stable</code> only
+after a completed trial (Lesson S05-L05)</td>
+</tr>
+<tr class="even">
+<td><code>author</code>, <code>date</code></td>
+<td>Present; <code>date</code> written <code>YYYY-MM-DD</code></td>
+</tr>
+<tr class="odd">
+<td><code>tags</code></td>
+<td>At least one ATT&amp;CK technique tag, written <code>attack.t</code>
+followed by the number, and its tactic</td>
+</tr>
+<tr class="even">
+<td><code>level</code></td>
+<td>One of the five values</td>
+</tr>
+<tr class="odd">
+<td><code>falsepositives</code></td>
+<td>At least one entry; "None" is not accepted</td>
+</tr>
+<tr class="even">
+<td>ADS document</td>
+<td>A file in <code>docs/</code> with the rule's base name, with all
+nine section headings, none empty</td>
+</tr>
+<tr class="odd">
+<td>Tests</td>
+<td>At least one positive and one negative test file in
+<code>tests/</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A script can check every row for presence and form. It cannot check
+that the tag names the right technique or that the false positives are
+real; those are review questions.</p>
+<p>pySigma includes validators for some of these. Its documentation
+names examples such as <code>IdentifierExistenceValidator</code>,
+<code>IdentifierUniquenessValidator</code> and
+<code>TitleLengthValidator</code>, and gives issues one of three
+severities, LOW, MEDIUM and HIGH. Run through <code>sigma check</code>
+on 22 December 2026, they reported, for example:</p>
+<ul>
+<li>two rules in one folder with the same <code>id</code>:
+"IdentifierCollisionIssue", "Rule identifier used by multiple rules",
+severity HIGH;</li>
+<li>a rule file named <code>ruleA.yml</code>: "FilenameLengthIssue",
+"Rule filename is too short or long", because the specification asks for
+file names between 10 and 70 characters.</li>
+</ul>
+<p>Two cautions. A check that reports a HIGH issue does not necessarily
+stop anything. Programs report how they finished with an <strong>exit
+code</strong>, a number that the program or script that ran them can
+test: Git's hook documentation, for example, treats a "non-zero status"
+as failure. In that run, <code>sigma check</code> ended with exit code 0
+for the file-name issue and 1 only when a rule could not be read.
+Whether an issue blocks a change is a setting the team chooses, and
+should be written into the team's process. And some metadata cannot be
+checked by a Sigma tool at all, such as whether the ADS document exists
+and has nine sections; a small script of the team's own can.</p>
+<h2 id="4-unit-tests-against-sample-events">4. Unit tests against sample
+events</h2>
+<p>A <strong>unit test</strong>, for a detection, is a small set of
+sample events with a stated expected result for each, run against the
+rule automatically. Palantir's ADS framework already compares its
+Validation section to "a unit test"; in a repository, the test becomes a
+file that a machine can run on every change.</p>
+<p>A useful test set has three kinds of event:</p>
+<ul>
+<li><strong>Positive tests</strong>: events the rule must fire on. At
+least one for each way the behaviour can appear, such as each program
+name or each spelling the rule claims to cover.</li>
+<li><strong>Negative tests</strong>: events the rule must not fire on,
+such as the approved tool doing the same thing.</li>
+<li><strong>Near-miss tests</strong>: events one condition away from
+firing, such as nine failures when the threshold is ten, or the right
+program from the wrong folder. They prove that each condition is doing
+its job, and they are the tests that catch a constant changed by
+accident.</li>
+</ul>
+<p>Each test event uses the field names of the data the rule reads,
+holds only the fields the rule needs, and carries its own label so that
+a failure points to it. Test events are written or anonymised for the
+purpose; they never contain a real person's data.</p>
+<p><strong>What a run looks like.</strong> sigma-cli's
+<code>match</code> command "can match log events directly against Sigma
+rules with the matching engine of pySigma, without conversion into a
+query language". Its README adds that it "is not intended for
+high-volume production workloads". On 22 December 2026 the course ran it
+on five hand-written events against the administrative-tools rule:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Label</th>
+<th>Event (summary)</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>T1</td>
+<td><code>GMB\teller.dxb03</code> starts
+<code>C:\Windows\System32\mstsc.exe</code></td>
+<td>fires</td>
+</tr>
+<tr class="even">
+<td>T2</td>
+<td><code>GMB\fin.analyst02</code> starts <code>MMC.EXE</code> (upper
+case)</td>
+<td>fires</td>
+</tr>
+<tr class="odd">
+<td>T3</td>
+<td><code>GMB\it.support02</code> starts <code>mmc.exe</code></td>
+<td>does not fire</td>
+</tr>
+<tr class="even">
+<td>T4</td>
+<td><code>GMB\ADM-IT03</code> starts <code>ServerManager.exe</code>
+(upper-case account)</td>
+<td>does not fire</td>
+</tr>
+<tr class="odd">
+<td>T5</td>
+<td><code>GMB\teller.dxb03</code> starts <code>notepad.exe</code></td>
+<td>does not fire</td>
+</tr>
+</tbody>
+</table></div>
+<p>The command named the log source of the test events, because a JSON
+file does not carry one:</p>
+<pre class="text"><code>sigma match --product windows --category process_creation -e admintools-tests.jsonl admin_tool_outside_it.yml</code></pre>
+<p>It printed the two matching events, T1 and T2, and ended "5 events
+processed, 2 matches of 1 rule." It also warned that the events had no
+timestamp field and that it used the current time instead. That is
+harmless for a single-event rule and important for a correlation rule,
+whose windows depend on event times. T2 and T4 together show the rule's
+case-insensitive matching working in both directions in pySigma's
+matcher; they do not show what a converted query does in a SIEM, which
+is a separate test.</p>
+<p>To turn this into a check that passes or fails, the team compares the
+matched labels with the expected ones. sigma-cli also has an option,
+<code>--fail-on-match</code>, that will "exit with code 1 if any rule
+matched", which suits a file of negative tests: in the course's run it
+returned exit code 1 on the file above, because two events matched.</p>
+<p><strong>What the matcher cannot test.</strong> In the same run, the
+matcher refused one of Session 04's rules: "Timestamp part modifier of
+field 'timestamp_utc' is not supported". The worked detection below is
+that rule, and shows what to do when a tool cannot run a test.</p>
+<h2 id="5-where-the-checks-run-and-what-they-still-miss">5. Where the
+checks run, and what they still miss</h2>
+<p>Checks can run in two places, and teams usually use both.</p>
+<p><strong>On the author's machine, before a commit.</strong> Git runs
+<strong>hooks</strong>, scripts at fixed points in its work. Its
+documentation says the pre-commit hook runs before a commit is made,
+that "Exiting with a non-zero status from this script causes the git
+commit command to abort", and that it "can be bypassed with the
+--no-verify option". The Pro Git book adds that "client-side hooks are
+not copied when you clone a repository". So a local hook is a
+convenience for the author, not a control the team can rely on.</p>
+<p><strong>On the shared repository, before a merge.</strong> A
+server-side hook such as pre-receive runs when changes are pushed, and
+"Its exit status determines the success or failure of the update." A
+hosting platform, if the team uses one, may offer its own way to run
+checks on every pull request and to block a merge until they pass; check
+its documentation, since this course does not describe any product's
+settings. Wherever they run, the team's rule is the same: the checks run
+on every change, a failed check blocks the merge, and nobody overrides a
+failure without recording why.</p>
+<p><strong>A conversion check.</strong> A fourth check suits teams that
+convert their rules: convert every rule affected by a change with the
+team's own pipeline, and compare the output with the query last
+reviewed. At the bank, "affected" means a change to the rule itself, to
+the pipeline, or to the version of the conversion tool or backend, so an
+upgrade is followed by converting every rule. A difference is not an
+error, but it means a reviewer must read the new query. Lesson S05-L01
+showed why: the same rule converted differently depending on the
+pipeline and the correlation method.</p>
+<p><strong>What still gets through.</strong> A rule can parse, carry
+every required field and pass its tests while:</p>
+<ul>
+<li>naming a field that does not exist in the production data, if the
+test events were written with the same wrong name;</li>
+<li>naming a log source that does not fit the data the rule is meant to
+read;</li>
+<li>selecting something narrower or wider than its Goal, if nobody wrote
+a test for the difference;</li>
+<li>documenting no real blind spot or false positive, as long as the
+sections are not empty.</li>
+</ul>
+<p>Every item on that list is a question for the reviewer's checklist,
+and most need the reviewer to look at the data itself. The checks free
+the reviewer's time for exactly those questions.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice an interactive logon or an unlock on a bank workstation
+outside the extended working hours the SOC sets, 06:00 to 20:00 Gulf
+Standard Time (UTC+4). Session 04 built this detection (Lesson S04-L03)
+and showed a draft that compared office hours with UTC hours by mistake.
+This lesson writes the unit tests that would have caught that draft, and
+shows what happens when the test tool cannot run them. ATT&amp;CK v20.1
+lists the use of stolen legitimate credentials under T1078 Valid
+Accounts, sub-technique T1078.002 Domain Accounts.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Windows Security event 4624 in the course file
+<code>gmb-windows-security</code>, from hosts whose names start
+<code>GMB-WKS-</code>. Fields: <code>windows_event_code</code> (Sigma's
+<code>EventID</code>), <code>LogonType</code> (2 interactive, 7 unlock),
+<code>TargetUserName</code>, <code>host</code>,
+<code>timestamp_utc</code> (UTC text,
+<code>YYYY-MM-DD HH:MM:SS</code>).</p>
+<h3 id="logic">Logic</h3>
+<p>As in Session 04, the search keeps interactive logons and unlocks on
+workstations, takes the hour from the UTC text, and keeps hours before
+02 or from 16, which is outside 06:00 to 20:00 Gulf time.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4624 (LogonType=2 OR LogonType=7) host=&quot;GMB-WKS-*&quot;
+| eval utc_hour=tonumber(substr(timestamp_utc, 12, 2))
+| where utc_hour &lt; 2 OR utc_hour &gt;= 16
+| eval account=lower(TargetUserName)
+| stats count as logons min(timestamp_utc) as first_utc max(timestamp_utc) as last_utc by account host</code></pre>
+<p>On the course files, worked out in Session 04 and not run in Splunk,
+this selects nothing; the draft that used
+<code>utc_hour &lt; 6 OR utc_hour &gt;= 20</code> selected 69 logons by
+30 people.</p>
+<p><strong>The unit tests.</strong> Eight test events, each with its UTC
+time, its Gulf time and the expected result. All use
+<code>windows_event_code</code> 4624 and the account
+<code>teller.dxb04</code>; the host is <code>GMB-WKS-DXB-004</code>
+unless stated.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Label</th>
+<th>UTC time</th>
+<th>Gulf time</th>
+<th>Other fields</th>
+<th>Expected</th>
+<th>What it proves</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>P1</td>
+<td>17:30:00</td>
+<td>21:30</td>
+<td>logon type 2</td>
+<td>fires</td>
+<td>an evening logon is caught</td>
+</tr>
+<tr class="even">
+<td>P2</td>
+<td>00:15:00</td>
+<td>04:15</td>
+<td>logon type 7</td>
+<td>fires</td>
+<td>an unlock at night is caught</td>
+</tr>
+<tr class="odd">
+<td>P3</td>
+<td>16:00:00</td>
+<td>20:00</td>
+<td>logon type 2</td>
+<td>fires</td>
+<td>20:00 is outside the hours</td>
+</tr>
+<tr class="even">
+<td>P4</td>
+<td>01:59:59</td>
+<td>05:59</td>
+<td>logon type 2</td>
+<td>fires</td>
+<td>the last second before 06:00 is caught</td>
+</tr>
+<tr class="odd">
+<td>N1</td>
+<td>02:00:00</td>
+<td>06:00</td>
+<td>logon type 2</td>
+<td>does not fire</td>
+<td>06:00 is inside the hours</td>
+</tr>
+<tr class="even">
+<td>N2</td>
+<td>03:30:00</td>
+<td>07:30</td>
+<td>logon type 2</td>
+<td>does not fire</td>
+<td>an early starter is not flagged</td>
+</tr>
+<tr class="odd">
+<td>N3</td>
+<td>17:30:00</td>
+<td>21:30</td>
+<td>logon type 3</td>
+<td>does not fire</td>
+<td>network logons are out of scope</td>
+</tr>
+<tr class="even">
+<td>N4</td>
+<td>17:30:00</td>
+<td>21:30</td>
+<td>logon type 2, host <code>GMB-FS01</code></td>
+<td>does not fire</td>
+<td>servers are out of scope</td>
+</tr>
+</tbody>
+</table></div>
+<p>Run against the draft (fire when the UTC hour is before 6 or from
+20), four tests fail. N1 and N2 fail because 02:00 and 03:30 UTC are
+before 6, so the draft fires at 06:00 and on an ordinary early starter
+at 07:30 Gulf time. P1 and P3 fail because 17:30 and 16:00 UTC are
+before 20, so the draft misses logons at 21:30 and 20:00 Gulf time. P2,
+P4, N3 and N4 pass on both versions. Four failing tests would have
+stopped the draft before review, without anyone needing to spot the time
+zone error by reading.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>The rule from Session 04, unchanged.</p>
+<pre class="yaml"><code>title: Workstation logon outside extended working hours
+id: 1c7a5e93-2d48-4b6f-a0e1-9f3b8c6d2e47
+status: experimental
+description: DE 101 S04 worked detection. Interactive logon or unlock on a workstation outside 06:00-20:00 Gulf Standard Time. Hours are UTC (UTC+4 offset applied by hand).
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+        LogonType:
+            - 2
+            - 7
+        host|startswith: &#39;GMB-WKS-&#39;
+    selection_time:
+        timestamp_utc|hour:
+            - 0
+            - 1
+            - 16
+            - 17
+            - 18
+            - 19
+            - 20
+            - 21
+            - 22
+            - 23
+    condition: selection and selection_time
+tags:
+    - attack.initial-access
+    - attack.t1078.002
+level: medium</code></pre>
+<p><strong>What the tools did with it</strong> on 22 December 2026
+(sigma-cli 4.2.0, pySigma 2.5.0, Splunk backend 3.3.0). The matcher
+refused to run the tests: "Timestamp part modifier of field
+'timestamp_utc' is not supported". The converter produced a query, but
+one whose time condition reads
+<code>(timestamp_utc IN (0, 1, 16, 17, 18, 19, 20, 21, 22, 23))</code>,
+with no step that takes the hour from the timestamp (Lesson S05-L01).
+Neither result says the rule is wrong. Both say the same thing: this
+rule's most important condition cannot be tested with these tools, and a
+check that cannot run must not be reported as a pass.</p>
+<p>What the team does about it is part of its process. The tests above
+stay in the repository. Until a tool can run them, they are run by hand
+against the course files with the spreadsheet method from Session 04,
+and the result and date are written in the ADS Validation section. The
+rule's description and documentation say that its time condition needs
+checking after conversion, and the bank's conversion check flags any
+change in the converted query.</p>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>06:00 to 20:00 Gulf time</strong>: two hours either side of
+office hours, from Session 04. Tests P3, P4 and N1 pin the edges, so
+that a change to them is visible.</li>
+<li><strong>The UTC+4 offset</strong>: written into the rule because the
+data is UTC. Tests P1, P3, N1 and N2 fail if anyone writes the local
+hours by mistake.</li>
+<li><strong>Logon types 2 and 7, <code>GMB-WKS-</code> prefix</strong>:
+test N3 and N4 fail if either condition is dropped.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li>Remote use of a workstation that produces no interactive logon or
+unlock.</li>
+<li>Cached logons away from the network (logon type 11), not
+selected.</li>
+<li>An intruder who works during the day.</li>
+<li>Workstations outside the naming standard, and days when offices keep
+other hours.</li>
+<li>The tests themselves: they prove the logic on sample events, not
+that production events carry the same field names and time format.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>Staff working late at month end or during an incident.</li>
+<li>Branch staff arriving early for a cash delivery.</li>
+<li>An IT engineer working overnight on workstations with a personal
+account.</li>
+</ul>
+<h2 id="case">Case</h2>
+<p>Al Noor Health keeps its detections in its own repository, which Huda
+Rahman, its detection engineer, set up after the 3 December incident
+review. Every change runs three automated checks before it can be
+merged: a Sigma syntax check, a metadata check against the team's
+policy, and unit tests against sample events.</p>
+<p>One rule in the repository is ANH-DET-052, "Logon to clinical servers
+from outside the clinical network". It selects Windows logon events
+(4624) on the 14 clinical application servers where
+<code>IpAddress</code> does not start with <code>10.40.</code>, the
+clinical network's prefix. Its test file has two events: a positive
+test, a logon from <code>10.50.3.20</code> (an address written for the
+test, outside the clinical network), and a negative test, a logon from
+<code>10.40.12.7</code>.</p>
+<p>A SOC analyst opens a pull request titled "Reduce noise on 052". It
+adds one filter, so that logons whose <code>IpAddress</code> starts with
+<code>10.12.</code> are excluded, with the message "IT admin
+workstations, expected". The administration workstations are in
+<code>10.12.0.0/16</code>, including the compromised workstation at
+<code>10.12.8.31</code> that the attacker used on 3 December. All three
+checks pass, and the pull request reaches Huda for review.</p>
+<ol type="1">
+<li>Explain why each of the three automated checks passed. Write one
+sample event that, added to the tests, would have made the unit tests
+fail on this change, and say whether it is a positive or a negative
+test.</li>
+<li>Which questions on a review checklist should catch this change, and
+what decision should Huda record, with which reasons?</li>
+<li>If the team decided that some logons from the administration network
+are genuinely expected, what would a narrower change look like, and what
+must the ADS document's Blind Spots and Assumptions section then
+say?</li>
+</ol>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A rule passes <code>sigma check</code> with no issues, but its file
+has <code>falsepositive:</code> (no final "s") with two entries. Why did
+the check pass, and which kind of check would catch it?</li>
+</ol>
+<p>Answer: Sigma allows arbitrary custom fields, so a misspelt optional
+key is read as a new custom field and is not a syntax error. A metadata
+check that requires <code>falsepositives</code> to be present and not
+empty would fail the rule.</p>
+<ol start="2" type="1">
+<li>A team's test file for a brute-force rule (threshold 10 failures)
+has one positive test with 25 failures and one negative test with 1
+failure. A colleague changes the threshold to 30 by mistake. Does the
+test catch it, and what test should be added?</li>
+</ol>
+<p>Answer: It catches this change, because the 25-failure positive test
+stops firing; but a change to 20 would pass unnoticed. Add near-miss
+tests at the edge, such as exactly 10 failures (fires) and 9 failures
+(does not fire), so that any change to the threshold fails a test.</p>
+<ol start="3" type="1">
+<li>Why is a pre-commit hook on the author's machine not enough as the
+team's control?</li>
+</ol>
+<p>Answer: Git's documentation says the pre-commit hook can be bypassed
+with <code>--no-verify</code>, and the Pro Git book says client-side
+hooks are not copied when a repository is cloned, so a colleague may
+never have it. The checks that the team relies on must run on the shared
+repository before a merge.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Automated check</strong> — A test that a program runs on a
+detection change without a person, giving a pass or a fail, before the
+change can be merged.</li>
+<li><strong>Exit code</strong> — The number a program reports when it
+finishes, which the program that ran it can test; Git's hooks treat a
+non-zero exit status as failure.</li>
+<li><strong>Hook</strong> — In Git, a script that Git runs at a fixed
+point, such as before a commit or when changes are pushed, whose exit
+status can stop the action.</li>
+<li><strong>Metadata policy</strong> — A team's written list of the
+fields every rule in its repository must carry, and the form each must
+take.</li>
+<li><strong>Near-miss test</strong> — A sample event one condition away
+from firing a detection, used to prove that each condition and constant
+is doing its job.</li>
+<li><strong>Negative test</strong> — A test action close to the targeted
+behaviour that the detection should not fire on, such as an approved
+tool doing the same thing.</li>
+<li><strong>Syntax check</strong> — An automated check that a rule file
+can be read as valid YAML and as a valid rule in its format.</li>
+<li><strong>Unit test</strong> — For a detection, a set of sample events
+with a stated expected result for each, run against the rule
+automatically.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Syntax checks catch files a tool cannot read; metadata checks catch
+missing or malformed fields the team requires; unit tests catch logic
+that does not fire, or fires, as stated.</li>
+<li>A misspelt optional key, a wrong log source, a field that does not
+exist in the data and an empty-sounding false-positive line can all pass
+syntax checks. Only metadata checks, good tests and review catch
+them.</li>
+<li>Good unit tests have positive, negative and near-miss events;
+near-miss tests at each constant's edge make an accidental change
+fail.</li>
+<li>A test the tool cannot run is not a pass: run it another way and
+record the result.</li>
+<li><strong>Practical takeaway:</strong> for every constant in a rule,
+write one test event just inside and one just outside it.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>sigma-cli</em> README (Matching Events), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-cli">https://github.com/SigmaHQ/sigma-cli</a></li>
+<li><em>pySigma</em> documentation, Validating Sigma Rules, SigmaHQ: <a
+href="https://sigmahq-pysigma.readthedocs.io/en/latest/guides/rule_validation.html">https://sigmahq-pysigma.readthedocs.io/en/latest/guides/rule_validation.html</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+<li><em>githooks</em>, Git documentation, git-scm.com: <a
+href="https://git-scm.com/docs/githooks">https://git-scm.com/docs/githooks</a></li>
+<li><em>Git Hooks</em>, Pro Git, 2nd edition, git-scm.com: <a
+href="https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks">https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks</a></li>
+<li><em>Alerting and Detection Strategies Framework</em>, Palantir
+Technologies (GitHub): <a
+href="https://github.com/palantir/alerting-detection-strategy-framework">https://github.com/palantir/alerting-detection-strategy-framework</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S05-L03.html">← S05-L03 — Git for detections: branches, review and history</a><a href="S05-L05.html">S05-L05 — Planning a release: staging, trial and rollback →</a></nav></main></body></html>

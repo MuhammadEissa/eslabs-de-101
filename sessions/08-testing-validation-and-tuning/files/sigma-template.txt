@@ -1,0 +1,35 @@
+# DE 101 Session 08 lab: Sigma rule template (Sigma specification v2.1.0).
+# Replace every <...> placeholder, and delete the lines you do not need.
+# Field names: use the names in gmb8-events exactly as written, such as Image, CommandLine, User,
+# ParentImage and ParentCommandLine. host and asset_role are the course file's own fields; they
+# would need to be mapped for a real pipeline.
+# Sigma values match case-insensitively by default.
+# Put values that contain backslashes in single quotes, for example '\example.exe'.
+# Value modifiers you may need: |contains, |startswith, |endswith, and |contains|all
+# (every value in the list must be present).
+# Lines inside one selection or filter are joined with "and": all of them must be true.
+# Write one filter for each exclusion, with a name that says what it excludes, so that a reviewer
+# can match it to its record in tuning-record-template.txt.
+# Condition words: and, or, not, 1 of filter_*, all of selection*.
+title: <short name of the behaviour>
+id: <a new random UUID>
+status: experimental
+description: <what the rule detects, and that it is a tuned version of GMB-DET-045>
+author: <your name>
+date: <YYYY-MM-DD>
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        <FieldName>|<modifier>: '<value>'
+    filter_<name of the activity>:
+        <FieldName>: '<value>'
+        <FieldName>|<modifier>: '<value>'
+    condition: selection and not 1 of filter_*
+falsepositives:
+    - <legitimate activity that still alerts after your tuning>
+tags:
+    - attack.<tactic name>
+    - attack.<technique identifier in lower case>
+level: <informational, low, medium, high or critical>

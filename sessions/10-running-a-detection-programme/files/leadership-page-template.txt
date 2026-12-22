@@ -1,0 +1,19 @@
+# DE 101 CAPSTONE: LEADERSHIP PAGE (Part 6 of the pack). At most 350 words and 1,900 characters.
+# For Al Noor Health's leadership, who are not security specialists.
+# No technique numbers, event numbers, field names or product names of security tools.
+# The words must match the level in your coverage map:
+#   3 validated: "we detect this"          2 tested on sample files: "in a test on one week of sample data, our check found ..."
+#   1 rule only: "we have a check that was never tested"          0 none: "we would not see this"
+# Below level 3, do not write "we detect", "we would see" or "we are protected". If only a part of the systems is covered, say so.
+# Every count of behaviours, alerts, systems or accounts must be found in Parts 1 to 5. Costs, days and dates are new here:
+# mark each one as an estimate or a proposal, or say which file it comes from. Delete the lines that start with #.
+TO: <who decides> | FROM: detection engineering | DATE: <YYYY-MM-DD>
+DECISION WE NEED: <one sentence: who, what, by when>
+WHAT WE CAN DETECT: <count> validated and <count> tested, of <count> priority behaviours
+- <behaviour in plain words, with the evidence and its limit>
+WHAT WE CANNOT DETECT: <the three that matter most>
+- <what could happen; what it would mean for the hospitals; why we would not see it; what protects us meanwhile, or "nothing we know of">
+COST OF CHANGE: <at least two options, one of them doing nothing: data, people, time>
+<the option you recommend, one reason, and what we would still not see>
+HOW WE WILL KNOW: <two programme metrics>
+- <what is counted out of what, today's value or what is missing to measure it; how it could be gamed; the second number that would show it>

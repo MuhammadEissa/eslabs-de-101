@@ -1,0 +1,74 @@
+THREAT REPORT A
+
+Activity set 26-A: payment fraud through staff mailboxes
+
+Issued: 8 December 2026
+Distribution: member banks of the regional banks' threat-sharing group (members only; not for onward sharing)
+Report reference: TSG-2026-044
+
+Written for the DE 101 course. The organisations, people, activity and every value in this report are fictional. The three affected banks are not named, as is usual for the sharing group's reports.
+
+------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------
+
+A1. Between August and November 2026, three member banks in the Gulf reported fraudulent outgoing payments, or attempts at them, that followed the takeover of staff mailboxes. About AED 19 million was attempted and about AED 4 million was paid out before it could be stopped. The sharing group assesses that one group of operators is behind all three cases, because the same sign-in pages and sending addresses appear in each. This report calls it activity set 26-A. Nothing in the reporting links it to a group described elsewhere.
+
+------------------------------------------------------------
+HOW ACCESS WAS GAINED
+------------------------------------------------------------
+
+A2. Each case started with emails to staff in treasury, trade finance and payments. The emails imitated a document-sharing notification ("A remittance advice has been shared with you") and contained a link to a sign-in page that copied the look of the bank's own staff portal. The pages were hosted on domains registered a few days before each wave of emails. Staff who typed their username and password into the page passed them directly to the operators.
+
+A3. Within an hour of a password being captured, the operators signed in to the staff member's cloud mailbox. At Bank 1 and Bank 3, the accounts were protected by MFA through a push notification to the staff member's phone. The operators repeated the sign-in late in the evening, so that the staff member received prompt after prompt: in one case 23 prompts in under ten minutes. In each case one prompt was approved. One staff member said afterwards that they had "assumed it was the system playing up". At Bank 2 the account did not require MFA for mailbox sign-in.
+
+A4. The sign-ins came from addresses belonging to commercial hosting providers in several countries, none of them in the Gulf. The operators used ordinary web browsers, and nothing in the browser details stood out.
+
+------------------------------------------------------------
+INSIDE THE MAILBOX
+------------------------------------------------------------
+
+A5. At all three banks the operators created inbox rules within minutes of the first sign-in, using the web version of the mail service. At Bank 1 the rule moved any incoming message containing the words "remittance", "beneficiary" or "confirm" into a little-used folder and marked it as read. At Bank 3 there were two rules: one like Bank 1's, and a second that sent a copy of every message arriving from the bank's own payments-confirmation address to an external address.
+
+A6. The operators then read the mailboxes for one to three weeks before acting. Investigators found searches for messages about large or regular payments and for the names of the people who approve them.
+
+A7. From the compromised mailboxes, the operators sent emails to colleagues in the payments team. They replied inside existing email threads, asked for a supplier's beneficiary account details to be "updated before today's cut-off", and attached a letter on what looked like the supplier's letterhead.
+
+------------------------------------------------------------
+PAYMENTS
+------------------------------------------------------------
+
+A8. At Bank 2, the operators also used the stolen password to connect to the bank's remote access VPN, which accepted that account with a password alone. Over the VPN they opened a remote desktop session to a payment operator's workstation in the early evening, after the operator had gone home. On that workstation they installed a commercial remote support tool. The tool is a legitimate product sold to IT departments; it connected out to the vendor's own relay servers, which allowed the operators to return to the workstation without using the VPN again.
+
+A9. On the same workstation, using the operator's open session in the payment application, they created two outgoing payments to beneficiary accounts abroad that the bank had never paid before. The second person's approval for both payments came from the account of an approver who was on annual leave that week. Investigators believe the approver's password had been captured in the same wave of emails, and the approvals were made from the same workstation that created the payments.
+
+A10. At Bank 1 and Bank 3 the fraud relied on the emails described in A7: payments staff changed the beneficiary details on genuine payments after a convincing request from a colleague's real mailbox. No malicious software was found at either bank.
+
+------------------------------------------------------------
+OTHER OBSERVATIONS
+------------------------------------------------------------
+
+A11. The operators were active mostly between 19:00 and 01:00 Gulf Standard Time. The letters in A7 contained small spelling errors in the suppliers' own names. At Bank 2 the remote support tool was installed under a folder in the operator's user profile rather than under Program Files. The sharing group has not seen the operators target customers directly.
+
+------------------------------------------------------------
+INDICATORS (valid on the date of issue; the operators changed domains with every wave)
+------------------------------------------------------------
+
+A12.
+Sign-in page domains:
+  remittance-share.test
+  staffportal-docs.example.org
+  secure-advice.example.net
+Sending address:
+  notifications@remittance-share.test
+Sign-in source addresses:
+  198.51.100.86
+  198.51.100.87
+  203.0.113.140
+  203.0.113.141
+External address that received copied messages (Bank 3):
+  archive.copies@example.com
+Remote support tool installer (SHA-256). This is the vendor's genuine, publicly available installer:
+  3dc356a4e853b293dd77509152b7c9e727af9cd9bf72cca49862c73ccb17b219
+
+END OF REPORT

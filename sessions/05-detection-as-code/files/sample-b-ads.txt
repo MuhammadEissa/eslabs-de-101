@@ -1,0 +1,44 @@
+DE 101 Session 05 lab: review sample B, ADS documentation
+===========================================================
+Written for the course. Review it with review-checklist.txt, together with sample-b-rule.txt.
+Sample B's rule file has no comment lines; it starts directly with its title.
+
+Detection: Leaver login
+Rule file: sample-b-rule.txt
+Author: Gulf Meridian Bank detection engineering     Date: 2026-12-19
+
+Goal
+----
+Detect any logon attempt, successful or failed, by the account of someone who has left the bank.
+
+Categorization
+--------------
+Credential Access / Brute Force (T1110).
+
+Strategy Abstract
+-----------------
+Looks for successful and failed logons (4624 and 4625) by leaver accounts in the Windows Security logs,
+leaving out the service desk's checks and the SOC's test account.
+
+Technical Context
+-----------------
+Leavers' accounts should be disabled on their last day. Account names in the rule are written as the
+HR leavers list writes them.
+
+Blind Spots and Assumptions
+---------------------------
+The rule depends on the SIEM being available.
+
+False Positives
+---------------
+Service desk staff checking, from their own workstations, that a leaver's account has been disabled.
+These checks are excluded in the rule.
+
+Validation
+----------
+On the course files the rule selects the two failed logons by teller.dxb07 on 17 November, which shows
+that it works.
+
+Response
+--------
+Disable the account.

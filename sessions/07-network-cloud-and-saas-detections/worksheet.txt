@@ -1,0 +1,27 @@
+Lab 07 deliverable: a beaconing detection and two cloud audit detections for Gulf Meridian Bank
+
+Complete Lab 07 (see the lab lesson in this session) using gmb-proxy and gmb-cloudtrail, then copy this template into your answer and fill in every line for each of the three detections. Write the SPL one command per line. Copy the Sigma rule from your filled-in sigma-template.txt. Keep each justification to about 150 to 250 words and each cost and blind spot to about 100 to 200 words. You do not need Splunk; the SPL is marked as written logic. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+Detection 1: beaconing to a rare destination (proxy)
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule (say in the description what it cannot express):
+- Result: for each beacon pair, src_host, dest_host, number of connections, and the event_id of its first and last connection (or all of them):
+- Justification (assumption behind each constant; look-alike rows excluded and the condition that excludes each):
+- Cost at the bank's scale (index and daily volume, schedule and range, how often each event is read, one way to make it cheaper):
+- Blind spot:
+
+Detection 2: access key created for another user (CloudTrail)
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each matching row:
+- Justification (assumption behind each condition; look-alike rows excluded and the condition that excludes each):
+- Cost at the bank's scale:
+- Blind spot:
+
+Detection 3: a trail stopped, deleted or changed (CloudTrail)
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each matching row:
+- Justification (assumption behind each condition; look-alike rows excluded and the condition that excludes each):
+- Cost at the bank's scale:
+- Blind spot (including the start, end and length of the longest silence you found in the CloudTrail file in Task 4, and its explanation):

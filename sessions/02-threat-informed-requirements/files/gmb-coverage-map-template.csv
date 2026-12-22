@@ -1,0 +1,12 @@
+req_id,technique_and_attack_version,scope,existing_detections_in_scope,procedures_covered,data_in_scope_count,last_test,coverage_level_0to3,gap_and_action
+EXAMPLE,T1110.001 Brute Force: Password Guessing (ATT&CK v20.1),Domain accounts (example from Lesson S02-L05; delete this row before you submit),GMB-DET-031,Many failures for one account from one source within ten minutes,All 6 domain controllers,None recorded,1,"Untested; no check for a following success. Rebuild, then test"
+REQ-01,,,,,,,,
+REQ-02,,,,,,,,
+REQ-03,,,,,,,,
+REQ-04,,,,,,,,
+REQ-05,,,,,,,,
+REQ-06,,,,,,,,
+REQ-07,,,,,,,,
+REQ-08,,,,,,,,
+REQ-09,,,,,,,,
+REQ-10,,,,,,,,

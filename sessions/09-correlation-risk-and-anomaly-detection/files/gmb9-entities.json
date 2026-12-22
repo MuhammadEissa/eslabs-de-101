@@ -1,0 +1,214 @@
+{"entity": "adm-dba01", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-hd01", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-hd02", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-iam01", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-iam02", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-it01", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-it02", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-it03", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-it04", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-it05", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-it06", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "adm-sec01", "entity_type": "user", "department": "IT administration", "site": "DXB", "account_type": "administrator", "privileged": true, "criticality": null, "assigned": null}
+{"entity": "audit.staff01", "entity_type": "user", "department": "Internal audit", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-014"}
+{"entity": "audit.staff02", "entity_type": "user", "department": "Internal audit", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-040"}
+{"entity": "audit.staff03", "entity_type": "user", "department": "Internal audit", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-023"}
+{"entity": "audit.staff04", "entity_type": "user", "department": "Internal audit", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-013"}
+{"entity": "branch.mgr01", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-004"}
+{"entity": "callcentre.agent01", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-037"}
+{"entity": "callcentre.agent02", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-033"}
+{"entity": "callcentre.agent03", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-032"}
+{"entity": "callcentre.agent04", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-020"}
+{"entity": "callcentre.agent06", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-001"}
+{"entity": "callcentre.agent07", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-035"}
+{"entity": "callcentre.agent08", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-030"}
+{"entity": "callcentre.agent09", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-057"}
+{"entity": "callcentre.agent10", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-056"}
+{"entity": "callcentre.agent11", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-025"}
+{"entity": "callcentre.agent12", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-006"}
+{"entity": "callcentre.lead01", "entity_type": "user", "department": "Contact centre", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-039"}
+{"entity": "compliance01", "entity_type": "user", "department": "Compliance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-009"}
+{"entity": "compliance02", "entity_type": "user", "department": "Compliance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-021"}
+{"entity": "compliance03", "entity_type": "user", "department": "Compliance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-038"}
+{"entity": "compliance04", "entity_type": "user", "department": "Compliance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-028"}
+{"entity": "dev.huda", "entity_type": "user", "department": "Software Development", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-051"}
+{"entity": "dev.noura", "entity_type": "user", "department": "Software Development", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-007"}
+{"entity": "dev.rami", "entity_type": "user", "department": "Software Development", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-060"}
+{"entity": "dev.salma", "entity_type": "user", "department": "Software Development", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-042"}
+{"entity": "dev.tariq", "entity_type": "user", "department": "Software Development", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-046"}
+{"entity": "fin.analyst01", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-050"}
+{"entity": "fin.analyst02", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-016"}
+{"entity": "fin.analyst04", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-029"}
+{"entity": "fin.analyst05", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-048"}
+{"entity": "fin.analyst06", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-034"}
+{"entity": "fin.analyst07", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-012"}
+{"entity": "fin.analyst08", "entity_type": "user", "department": "Finance", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-052"}
+{"entity": "fin.analyst09", "entity_type": "user", "department": "Finance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-032"}
+{"entity": "fin.analyst10", "entity_type": "user", "department": "Finance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-033"}
+{"entity": "fin.analyst11", "entity_type": "user", "department": "Finance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-031"}
+{"entity": "fin.analyst12", "entity_type": "user", "department": "Finance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-029"}
+{"entity": "fin.analyst13", "entity_type": "user", "department": "Finance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-034"}
+{"entity": "fin.analyst14", "entity_type": "user", "department": "Finance", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-015"}
+{"entity": "hr.officer01", "entity_type": "user", "department": "Human resources", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-041"}
+{"entity": "hr.officer02", "entity_type": "user", "department": "Human resources", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-043"}
+{"entity": "hr.officer03", "entity_type": "user", "department": "Human resources", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-040"}
+{"entity": "hr.officer04", "entity_type": "user", "department": "Human resources", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-017"}
+{"entity": "it.support01", "entity_type": "user", "department": "IT support", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-015"}
+{"entity": "it.support02", "entity_type": "user", "department": "IT support", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-005"}
+{"entity": "it.support03", "entity_type": "user", "department": "IT support", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-019"}
+{"entity": "it.support05", "entity_type": "user", "department": "IT support", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-031"}
+{"entity": "it.support06", "entity_type": "user", "department": "IT support", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-045"}
+{"entity": "ops.analyst01", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-047"}
+{"entity": "ops.analyst05", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-026"}
+{"entity": "ops.analyst06", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-013"}
+{"entity": "ops.analyst07", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-011"}
+{"entity": "ops.analyst08", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-018"}
+{"entity": "ops.analyst09", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-058"}
+{"entity": "ops.analyst10", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-054"}
+{"entity": "ops.analyst11", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-014"}
+{"entity": "ops.analyst12", "entity_type": "user", "department": "Operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-021"}
+{"entity": "plat.leila", "entity_type": "user", "department": "Cloud platform", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-010"}
+{"entity": "plat.omar", "entity_type": "user", "department": "Cloud platform", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-003"}
+{"entity": "plat.yusuf", "entity_type": "user", "department": "Cloud platform", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-022"}
+{"entity": "risk.analyst01", "entity_type": "user", "department": "Risk", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-008"}
+{"entity": "risk.analyst03", "entity_type": "user", "department": "Risk", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-016"}
+{"entity": "risk.analyst04", "entity_type": "user", "department": "Risk", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-027"}
+{"entity": "risk.analyst05", "entity_type": "user", "department": "Risk", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-039"}
+{"entity": "sec.nadia", "entity_type": "user", "department": "Security", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-049"}
+{"entity": "teller.auh01", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-006"}
+{"entity": "teller.auh02", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-002"}
+{"entity": "teller.auh03", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-007"}
+{"entity": "teller.auh04", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-019"}
+{"entity": "teller.auh05", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-020"}
+{"entity": "teller.auh06", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-025"}
+{"entity": "teller.auh07", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-036"}
+{"entity": "teller.auh08", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-001"}
+{"entity": "teller.auh09", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-026"}
+{"entity": "teller.auh10", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-035"}
+{"entity": "teller.auh11", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-010"}
+{"entity": "teller.auh12", "entity_type": "user", "department": "Branch operations", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-030"}
+{"entity": "teller.dxb01", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-004"}
+{"entity": "teller.dxb02", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-028"}
+{"entity": "teller.dxb03", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-036"}
+{"entity": "teller.dxb04", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-008"}
+{"entity": "teller.dxb05", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-009"}
+{"entity": "teller.dxb06", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-002"}
+{"entity": "teller.dxb08", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-044"}
+{"entity": "teller.dxb09", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-038"}
+{"entity": "teller.dxb10", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-027"}
+{"entity": "teller.dxb11", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-055"}
+{"entity": "teller.dxb12", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-053"}
+{"entity": "teller.dxb13", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-017"}
+{"entity": "teller.dxb14", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-024"}
+{"entity": "teller.dxb15", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-059"}
+{"entity": "teller.dxb16", "entity_type": "user", "department": "Branch operations", "site": "DXB", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-DXB-023"}
+{"entity": "treasury.dealer01", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-024"}
+{"entity": "treasury.dealer04", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-037"}
+{"entity": "treasury.dealer05", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-005"}
+{"entity": "treasury01", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-011"}
+{"entity": "treasury02", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-018"}
+{"entity": "treasury03", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-003"}
+{"entity": "treasury04", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-012"}
+{"entity": "treasury05", "entity_type": "user", "department": "Treasury", "site": "AUH", "account_type": "person", "privileged": false, "criticality": null, "assigned": "GMB-WKS-AUH-022"}
+{"entity": "GMB-APP01", "entity_type": "host", "department": "Data centre servers", "site": "DXB", "account_type": null, "privileged": null, "criticality": "high", "assigned": null}
+{"entity": "GMB-RDS01", "entity_type": "host", "department": "Data centre servers", "site": "DXB", "account_type": null, "privileged": null, "criticality": "high", "assigned": null}
+{"entity": "GMB-WKS-AUH-001", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh08"}
+{"entity": "GMB-WKS-AUH-002", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh02"}
+{"entity": "GMB-WKS-AUH-003", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury03"}
+{"entity": "GMB-WKS-AUH-004", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "branch.mgr01"}
+{"entity": "GMB-WKS-AUH-005", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury.dealer05"}
+{"entity": "GMB-WKS-AUH-006", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh01"}
+{"entity": "GMB-WKS-AUH-007", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh03"}
+{"entity": "GMB-WKS-AUH-008", "entity_type": "host", "department": "Risk", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "risk.analyst01"}
+{"entity": "GMB-WKS-AUH-009", "entity_type": "host", "department": "Compliance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "compliance01"}
+{"entity": "GMB-WKS-AUH-010", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh11"}
+{"entity": "GMB-WKS-AUH-011", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury01"}
+{"entity": "GMB-WKS-AUH-012", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury04"}
+{"entity": "GMB-WKS-AUH-013", "entity_type": "host", "department": "Internal audit", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "audit.staff04"}
+{"entity": "GMB-WKS-AUH-014", "entity_type": "host", "department": "Internal audit", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "audit.staff01"}
+{"entity": "GMB-WKS-AUH-015", "entity_type": "host", "department": "Finance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst14"}
+{"entity": "GMB-WKS-AUH-016", "entity_type": "host", "department": "Risk", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "risk.analyst03"}
+{"entity": "GMB-WKS-AUH-017", "entity_type": "host", "department": "Human resources", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "hr.officer04"}
+{"entity": "GMB-WKS-AUH-018", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury02"}
+{"entity": "GMB-WKS-AUH-019", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh04"}
+{"entity": "GMB-WKS-AUH-020", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh05"}
+{"entity": "GMB-WKS-AUH-021", "entity_type": "host", "department": "Compliance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "compliance02"}
+{"entity": "GMB-WKS-AUH-022", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury05"}
+{"entity": "GMB-WKS-AUH-023", "entity_type": "host", "department": "Internal audit", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "audit.staff03"}
+{"entity": "GMB-WKS-AUH-024", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury.dealer01"}
+{"entity": "GMB-WKS-AUH-025", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh06"}
+{"entity": "GMB-WKS-AUH-026", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh09"}
+{"entity": "GMB-WKS-AUH-027", "entity_type": "host", "department": "Risk", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "risk.analyst04"}
+{"entity": "GMB-WKS-AUH-028", "entity_type": "host", "department": "Compliance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "compliance04"}
+{"entity": "GMB-WKS-AUH-029", "entity_type": "host", "department": "Finance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst12"}
+{"entity": "GMB-WKS-AUH-030", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh12"}
+{"entity": "GMB-WKS-AUH-031", "entity_type": "host", "department": "Finance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst11"}
+{"entity": "GMB-WKS-AUH-032", "entity_type": "host", "department": "Finance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst09"}
+{"entity": "GMB-WKS-AUH-033", "entity_type": "host", "department": "Finance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst10"}
+{"entity": "GMB-WKS-AUH-034", "entity_type": "host", "department": "Finance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst13"}
+{"entity": "GMB-WKS-AUH-035", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh10"}
+{"entity": "GMB-WKS-AUH-036", "entity_type": "host", "department": "Branch operations", "site": "AUH", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.auh07"}
+{"entity": "GMB-WKS-AUH-037", "entity_type": "host", "department": "Treasury", "site": "AUH", "account_type": null, "privileged": null, "criticality": "high", "assigned": "treasury.dealer04"}
+{"entity": "GMB-WKS-AUH-038", "entity_type": "host", "department": "Compliance", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "compliance03"}
+{"entity": "GMB-WKS-AUH-039", "entity_type": "host", "department": "Risk", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "risk.analyst05"}
+{"entity": "GMB-WKS-AUH-040", "entity_type": "host", "department": "Internal audit", "site": "AUH", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "audit.staff02"}
+{"entity": "GMB-WKS-DXB-001", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent06"}
+{"entity": "GMB-WKS-DXB-002", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb06"}
+{"entity": "GMB-WKS-DXB-003", "entity_type": "host", "department": "Cloud platform", "site": "DXB", "account_type": null, "privileged": null, "criticality": "high", "assigned": "plat.omar"}
+{"entity": "GMB-WKS-DXB-004", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb01"}
+{"entity": "GMB-WKS-DXB-005", "entity_type": "host", "department": "IT support", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "it.support02"}
+{"entity": "GMB-WKS-DXB-006", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent12"}
+{"entity": "GMB-WKS-DXB-007", "entity_type": "host", "department": "Software Development", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "dev.noura"}
+{"entity": "GMB-WKS-DXB-008", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb04"}
+{"entity": "GMB-WKS-DXB-009", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb05"}
+{"entity": "GMB-WKS-DXB-010", "entity_type": "host", "department": "Cloud platform", "site": "DXB", "account_type": null, "privileged": null, "criticality": "high", "assigned": "plat.leila"}
+{"entity": "GMB-WKS-DXB-011", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst07"}
+{"entity": "GMB-WKS-DXB-012", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst07"}
+{"entity": "GMB-WKS-DXB-013", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst06"}
+{"entity": "GMB-WKS-DXB-014", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst11"}
+{"entity": "GMB-WKS-DXB-015", "entity_type": "host", "department": "IT support", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "it.support01"}
+{"entity": "GMB-WKS-DXB-016", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst02"}
+{"entity": "GMB-WKS-DXB-017", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb13"}
+{"entity": "GMB-WKS-DXB-018", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst08"}
+{"entity": "GMB-WKS-DXB-019", "entity_type": "host", "department": "IT support", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "it.support03"}
+{"entity": "GMB-WKS-DXB-020", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent04"}
+{"entity": "GMB-WKS-DXB-021", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst12"}
+{"entity": "GMB-WKS-DXB-022", "entity_type": "host", "department": "Cloud platform", "site": "DXB", "account_type": null, "privileged": null, "criticality": "high", "assigned": "plat.yusuf"}
+{"entity": "GMB-WKS-DXB-023", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb16"}
+{"entity": "GMB-WKS-DXB-024", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb14"}
+{"entity": "GMB-WKS-DXB-025", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent11"}
+{"entity": "GMB-WKS-DXB-026", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst05"}
+{"entity": "GMB-WKS-DXB-027", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb10"}
+{"entity": "GMB-WKS-DXB-028", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb02"}
+{"entity": "GMB-WKS-DXB-029", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst04"}
+{"entity": "GMB-WKS-DXB-030", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent08"}
+{"entity": "GMB-WKS-DXB-031", "entity_type": "host", "department": "IT support", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "it.support05"}
+{"entity": "GMB-WKS-DXB-032", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent03"}
+{"entity": "GMB-WKS-DXB-033", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent02"}
+{"entity": "GMB-WKS-DXB-034", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst06"}
+{"entity": "GMB-WKS-DXB-035", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent07"}
+{"entity": "GMB-WKS-DXB-036", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb03"}
+{"entity": "GMB-WKS-DXB-037", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent01"}
+{"entity": "GMB-WKS-DXB-038", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb09"}
+{"entity": "GMB-WKS-DXB-039", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.lead01"}
+{"entity": "GMB-WKS-DXB-040", "entity_type": "host", "department": "Human resources", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "hr.officer03"}
+{"entity": "GMB-WKS-DXB-041", "entity_type": "host", "department": "Human resources", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "hr.officer01"}
+{"entity": "GMB-WKS-DXB-042", "entity_type": "host", "department": "Software Development", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "dev.salma"}
+{"entity": "GMB-WKS-DXB-043", "entity_type": "host", "department": "Human resources", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "hr.officer02"}
+{"entity": "GMB-WKS-DXB-044", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb08"}
+{"entity": "GMB-WKS-DXB-045", "entity_type": "host", "department": "IT support", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "it.support06"}
+{"entity": "GMB-WKS-DXB-046", "entity_type": "host", "department": "Software Development", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "dev.tariq"}
+{"entity": "GMB-WKS-DXB-047", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst01"}
+{"entity": "GMB-WKS-DXB-048", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst05"}
+{"entity": "GMB-WKS-DXB-049", "entity_type": "host", "department": "Security", "site": "DXB", "account_type": null, "privileged": null, "criticality": "high", "assigned": "sec.nadia"}
+{"entity": "GMB-WKS-DXB-050", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst01"}
+{"entity": "GMB-WKS-DXB-051", "entity_type": "host", "department": "Software Development", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "dev.huda"}
+{"entity": "GMB-WKS-DXB-052", "entity_type": "host", "department": "Finance", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "fin.analyst08"}
+{"entity": "GMB-WKS-DXB-053", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb12"}
+{"entity": "GMB-WKS-DXB-054", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst10"}
+{"entity": "GMB-WKS-DXB-055", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb11"}
+{"entity": "GMB-WKS-DXB-056", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent10"}
+{"entity": "GMB-WKS-DXB-057", "entity_type": "host", "department": "Contact centre", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "callcentre.agent09"}
+{"entity": "GMB-WKS-DXB-058", "entity_type": "host", "department": "Operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "ops.analyst09"}
+{"entity": "GMB-WKS-DXB-059", "entity_type": "host", "department": "Branch operations", "site": "DXB", "account_type": null, "privileged": null, "criticality": "low", "assigned": "teller.dxb15"}
+{"entity": "GMB-WKS-DXB-060", "entity_type": "host", "department": "Software Development", "site": "DXB", "account_type": null, "privileged": null, "criticality": "medium", "assigned": "dev.rami"}

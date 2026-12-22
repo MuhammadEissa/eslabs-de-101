@@ -1,0 +1,28 @@
+Lab 09 deliverable: a risk-based detection and its triage runbook for Gulf Meridian Bank
+
+Complete Lab 09 (see the lab lesson in this session) using gmb9-alerts, gmb9-entities and gmb9-risk-scores, then copy this template into your answer and fill in every line. Write the SPL one command per line. Copy the Sigma rules from your filled-in sigma-template.txt and the runbook from your filled-in runbook-template.txt. You do not need Splunk; the SPL is marked as written logic. The files hold alerts, not verdicts: do not say which users or hosts are compromised. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+Part 1: the risk detection
+- SPL (ending with the triage fields, a severity and the ATT&CK technique tags):
+- Sigma (one or two base rules, and one correlation rule for each kind of entity; say in the description what it selects instead of the scores):
+- Result: total number of risk alerts, and for each one the entity, its score, the contributing detections, the number of alerts on the entity, and the event_id of its first and last alert:
+- Which risk alerts belong together as one investigation, and why:
+
+Part 2: comparison with the count rule
+- Entities raised by the count rule, and how many of them the risk rule also raises:
+- Of the others: how many have alerts from one detection only, and the largest number of different detections that any of them has:
+- What each rule measures, and why the difference matters to the triage team (3 or 4 sentences):
+
+Part 3: justification and limits (about 200 to 300 words)
+- The assumption behind the base scores, the threshold, the one-week window and counting each detection once:
+- Do the scores matter? Your arithmetic, and what it means for your Sigma rule:
+- Combinations of detections that can never be raised; the highest score a server can reach, and why:
+- Threshold of 70 or more, and two or more different detections: entities raised by each, what the scores do here, what the bank gains and loses at 70, evidence you would want:
+- What separate calendar days would miss:
+
+Part 4: the runbook (600 to 900 words)
+- Runbook for the risk detection, all seven parts of the template (leave out the template's instruction lines):
+
+Part 5: using it on one risk alert
+- The risk alert you chose, and its contributing alerts in time order (UTC and Gulf time):
+- The first three checks an analyst would make, and what each possible answer leads to (no verdict):

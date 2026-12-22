@@ -1,0 +1,35 @@
+# DE 101 Session 06 lab: Sigma rule template (Sigma specification v2.1.0).
+# Make one copy per lab task, replace every <...> placeholder, and delete the lines you do not need.
+# Field names: use the names in the course files, such as Image, ParentImage, CommandLine and User
+# (Sysmon file), and SubjectUserName, TargetUserName, ServiceName and TicketEncryptionType (Security file).
+# Use EventID for the Windows event number; it corresponds to the windows_event_code column in the course files.
+# Sigma values match case-insensitively by default. Put Windows paths in single quotes, for example '\cmd.exe'.
+# Value modifiers: |startswith, |endswith, |contains, |re (case-sensitive unless |re|i), |all.
+# Condition words: and, or, not, 1 of selection*, all of selection*.
+# Counting distinct values over time needs a correlation rule: add a line containing only three dashes
+# after this rule, then a second rule with a title, a name and a correlation section (type value_count,
+# rules, group-by, timespan, condition with field and gte), as in Lesson S06-L04's worked detection.
+# If Sigma cannot express part of your logic, say so in the description.
+title: <short name of the behaviour>
+id: <a new random UUID>
+name: <short_name_in_lower_case_with_underscores>
+status: experimental
+description: <one or two sentences on what the rule detects, and anything it cannot express>
+author: <your name>
+date: <YYYY-MM-DD>
+logsource:
+    product: windows
+    service: <security for the Security file; for Sysmon event 1 replace this line with category process_creation>
+detection:
+    selection:
+        EventID: <event number>
+        <FieldName>|<modifier>: '<value>'
+    filter_<name>:
+        <FieldName>: '<value>'
+    condition: selection and not filter_<name>
+falsepositives:
+    - <legitimate activity that could still match>
+tags:
+    - attack.<tactic name in lower case with hyphens, for example credential-access>
+    - attack.<technique identifier in lower case, for example t1558.003>
+level: <informational, low, medium, high or critical>

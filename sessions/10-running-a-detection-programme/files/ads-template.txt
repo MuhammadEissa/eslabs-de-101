@@ -1,0 +1,59 @@
+DE 101 Session 05 lab: ADS documentation template
+====================================================
+
+The nine section names and their order are those of Palantir's Alerting and Detection Strategy (ADS)
+framework (MIT licence): https://github.com/palantir/alerting-detection-strategy-framework
+The prompts under each heading are this course's, not Palantir's. Replace each prompt with your text.
+Keep every heading. Do not write "None", "Not applicable" or "Tested, works" as a whole section.
+
+Detection: <the rule's title>
+Rule file: <your rule file name>
+Author: <your name>                Date: <YYYY-MM-DD>
+
+Goal
+----
+<One or two plain sentences naming one behaviour. A reviewer must be able to read this, read your
+condition, and say whether they select the same thing.>
+
+Categorization
+--------------
+<ATT&CK tactic / technique, with the sub-technique where one fits, for example
+"Credential Access / Brute Force: Password Spraying (T1110.003)", ATT&CK v20.1 (the spraying detection of Lessons S04-L01 and S05-L01).
+It must match the tags in your rule. Say what the mapping does not cover, if anything.>
+
+Strategy Abstract
+-----------------
+<A short paragraph: which data, which conditions, any enrichment, and how false positives are kept down.
+Written for someone who has not seen the rule.>
+
+Technical Context
+-----------------
+<What a responder needs to judge an alert without the author: the fields the alert shows and what normal
+values look like, the tool or behaviour involved, and which systems send the data and which do not.>
+
+Blind Spots and Assumptions
+---------------------------
+<For each constant (each list, path, name, threshold or window): the value, what it assumes, the evidence,
+what breaks if it is false, and when it is reviewed.
+Then each known way the detection fails to fire: missing data, evasions, behaviours left out on purpose.>
+
+False Positives
+---------------
+<Each kind of legitimate activity that could still match, described so that an analyst can recognise it
+from the alert's fields, and what to check to confirm it.>
+
+Validation
+----------
+<Positive test: what to do, on which system, with which account, and what result counts as a pass.
+Negative test: an action close to the behaviour that must not fire, and its pass result.
+Your check on the course files: what you did with the spreadsheet method, and how many events the rule
+selected. Give the count only; do not list event_id values in this document.>
+
+Priority
+--------
+<The criteria: what makes an alert from this detection low, medium, high or critical, and which level
+the rule's level field sets as the default.>
+
+Response
+--------
+<The first steps for the responder, in order: what to check, whom to contact, when to escalate and to whom.>

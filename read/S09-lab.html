@@ -1,0 +1,443 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 09 — One risk-based detection and its runbook | DE 101</title><meta name="description" content="Session 09: Correlation, Risk and Anomaly Detection"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/09-correlation-risk-and-anomaly-detection/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 09: Correlation, Risk and Anomaly Detection</p><h1>Lab 09 — One risk-based detection and its runbook</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-alerts.csv" download>Lab 09: Gulf Meridian Bank alerts of four detections, 18 to 22 January 2027 (CSV)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-alerts.json" download>Lab 09: Gulf Meridian Bank alerts of four detections, 18 to 22 January 2027 (JSON lines)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-entities.csv" download>Lab 09: Gulf Meridian Bank trial group, users and hosts (CSV)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-entities.json" download>Lab 09: Gulf Meridian Bank trial group, users and hosts (JSON lines)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-risk-scores.csv" download>Lab 09: Gulf Meridian Bank risk scoring table (CSV)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-risk-scores.json" download>Lab 09: Gulf Meridian Bank risk scoring table (JSON lines)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-daily-downloads.csv" download>Lesson S09-L03 worked detection: files downloaded per user and day, 5 to 22 January 2027 (CSV)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-daily-downloads.json" download>Lesson S09-L03 worked detection: files downloaded per user and day, 5 to 22 January 2027 (JSON lines)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-sequence-sample.csv" download>Lesson S09-L01 worked detection: sample of endpoint and proxy events, 19 January 2027 (CSV)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/gmb9-sequence-sample.json" download>Lesson S09-L01 worked detection: sample of endpoint and proxy events, 19 January 2027 (JSON lines)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/sigma-template.txt" download>Lab 09: Sigma template for a risk detection (text)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/files/runbook-template.txt" download>Lab 09: triage runbook template (text)</a></li><li><a href="../sessions/09-correlation-risk-and-anomaly-detection/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>By the end of this lab you will be able to:</p>
+<ul>
+<li><strong>DE101-S09-O1</strong> Combine weak signals into a sequence
+or correlation detection across sources.</li>
+<li><strong>DE101-S09-O2</strong> Explain risk-based alerting: attribute
+risk to entities, alert on accumulated risk, and what that changes for
+analysts.</li>
+<li><strong>DE101-S09-O5</strong> Hand over an alert an analyst can act
+on: enrichment, context, and a triage runbook.</li>
+</ul>
+<p>Time: 60 minutes in class, followed by a 10-minute debrief. In class
+you do Tasks 1 to 3 and plan the runbook; <strong>you finish the runbook
+(Task 4) at home</strong> before you submit. If you do the whole lab on
+your own, allow about 2.5 hours. No SIEM is needed.</p>
+<h2 id="scenario">Scenario</h2>
+<p>Gulf Meridian Bank is a fictional UAE bank. Over the last sessions
+its detection engineer, Rana Saleh, has built four detections that you
+know:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Detection</th>
+<th>Name</th>
+<th>Severity</th>
+<th>Taught in</th>
+<th>Status this week</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GMB-DET-061</td>
+<td>Workstation logon outside extended working hours</td>
+<td>medium</td>
+<td>S04-L03</td>
+<td>Released</td>
+</tr>
+<tr class="even">
+<td>GMB-DET-062</td>
+<td>Administrative tool started by a user outside IT</td>
+<td>medium</td>
+<td>S04-L02</td>
+<td>Released</td>
+</tr>
+<tr class="odd">
+<td>GMB-DET-063</td>
+<td>Root scheduled task running from outside the software folders</td>
+<td>medium</td>
+<td>S06-L02</td>
+<td>Released</td>
+</tr>
+<tr class="even">
+<td>GMB-DET-064</td>
+<td>Large upload to a destination outside the allow-list</td>
+<td>high</td>
+<td>S07-L04</td>
+<td>In its two-week trial</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each one finds a real step of an intrusion. Each one also finds a
+great deal of ordinary work, and the triage team cannot keep up.
+GMB-DET-064 has not reached that team at all: it is in its monitored
+trial, so its alerts go to the review queue that Rana reads (Lesson
+S05-L05).</p>
+<p>SOC lead Karim Nassar has approved a trial of risk-based alerting.
+For one week, all four detections write their alerts to a file for a
+trial group of 100 head office workstations and two servers. The alerts
+of the three released detections go there instead of to the triage
+queue. Those of GMB-DET-064 go there as contributions to a score, which
+does not end its own trial. You will build the detection that reads that
+file and tells the team which users and hosts deserve an investigation.
+Then you will write the runbook that goes with it.</p>
+<p><strong>The files cannot tell you who is compromised.</strong> They
+hold alerts, not verdicts. Some of the risk alerts that you raise may
+have a harmless cause, and nothing in the files settles it. Do not write
+a verdict. Your job is to apply the rule exactly, to explain the design,
+and to hand over an alert that lets an analyst find out.</p>
+<h2 id="before-you-start">Before you start</h2>
+<p><strong>Files.</strong> Download these from this lesson's resources.
+The three data files each come as a CSV and as JSON lines with the same
+content; use whichever suits your tool.</p>
+<ul>
+<li><code>gmb9-alerts</code>: every alert that the four detections
+raised on the trial group in the week.</li>
+<li><code>gmb9-entities</code>: the users and hosts of the trial group,
+one row each, with context.</li>
+<li><code>gmb9-risk-scores</code>: the bank's scoring table.</li>
+<li><code>sigma-template.txt</code> and
+<code>runbook-template.txt</code>: templates to fill in.</li>
+<li><code>gmb9-daily-downloads</code> and
+<code>gmb9-sequence-sample</code> belong to the worked detections of
+Lessons S09-L03 and S09-L01. You do not need them here.</li>
+</ul>
+<p><strong>Time window.</strong> Monday 18 January 2027 to Friday 22
+January 2027. All times are UTC, in the column
+<code>timestamp_utc</code>, written <code>YYYY-MM-DD HH:MM:SS</code>.
+Gulf Standard Time is UTC+4. The rows are in time order and the
+<code>event_id</code> values follow the same order.</p>
+<p><strong>What each detection selects.</strong> This is the logic
+exactly as the bank runs it.</p>
+<ul>
+<li><strong>GMB-DET-061:</strong> Windows Security event 4624 on a
+workstation (host name starts <code>GMB-WKS-</code>) with LogonType 2
+(interactive) or 7 (unlock), before 02:00 or from 16:00 UTC, which is
+outside 06:00 to 20:00 Gulf Standard Time. Technique T1078.002.</li>
+<li><strong>GMB-DET-062:</strong> Sysmon event 1 whose program is
+<code>mstsc.exe</code>, <code>mmc.exe</code> or
+<code>ServerManager.exe</code>, started by an account that starts with
+neither <code>it.support</code> nor <code>adm-</code>. Technique
+T1021.001.</li>
+<li><strong>GMB-DET-063:</strong> Windows Security event 4698 for a task
+in the root of the Task Scheduler Library whose command is not under
+<code>C:\Windows\</code>, <code>C:\Program Files\</code> or
+<code>C:\Program Files (x86)\</code>. Technique T1053.005.</li>
+<li><strong>GMB-DET-064:</strong> A web proxy request from a workstation
+with <code>bytes_out</code> of 5,000,000 or more, to a destination that
+is not on the bank's allow-list and that fewer than 3 hosts contacted
+that day. Technique T1567.002.</li>
+</ul>
+<p><strong>Columns.</strong></p>
+<ul>
+<li>In <code>gmb9-alerts</code>, <code>event_id</code> is the course's
+id for one alert, such as <code>GMB9-ALR-000001</code>. These are the
+ids you report. <code>detection_id</code>, <code>detection_name</code>,
+<code>severity</code>, <code>mitre_technique</code> and
+<code>data_source</code> describe the detection. <code>user</code> and
+<code>host</code> name who and what the alert is about. The remaining
+columns are filled in only for the detections they belong to.</li>
+<li>A <code>user</code> value of <code>-</code> means that the alert
+names no person: the action was recorded under the computer's own
+account.</li>
+<li>In <code>gmb9-entities</code>, <code>entity</code> is the user or
+host name. <code>department</code> for the <code>adm-</code> accounts is
+what the directory records on the account, whatever team its holder
+works in. <code>criticality</code> is the risk trial's own ranking of
+hosts. It is <strong>not</strong> the asset rating of Session 02, the
+two can differ, and the rule below does not use it.</li>
+</ul>
+<p><strong>Why the week is noisier than the sample days of earlier
+sessions.</strong> You may remember these detections finding little or
+nothing. This is a whole week, with more computers, and the bank has
+changed. The causes below are common ones. They do not explain every
+alert, and a cause that fits a detection does not clear any one of its
+alerts:</p>
+<ul>
+<li><strong>061:</strong> year-end close in Finance, an evening shift in
+the contact centre since 4 January, early branch openings for cash
+deliveries, and IT cover in the evening and at night.</li>
+<li><strong>062:</strong> on 11 January, remote desktop access to the
+shared server GMB-RDS01 was opened to every member of staff approved for
+remote working. Until then it was limited to IT and to some contact
+centre, audit and treasury staff. On 14 January the help desk published
+a note that asks staff to open Event Viewer, which runs in
+<code>mmc.exe</code>, and read out an error code. Both came after the
+detection's two-week trial. This is drift after the trial (Lesson
+S09-L05).</li>
+<li><strong>063:</strong> from 13 January, IT's desktop team deployed a
+new release of NotesSync and four new add-on programs, as per-user and
+machine-wide installers that run from outside the three approved
+folders. They did so under a recorded exception to the approved-folders
+standard of Lesson S06-L02. The exception weakens the assumption behind
+the detection's folder list. The programs have not yet been excluded
+from the detection.</li>
+<li><strong>064:</strong> training videos, print files and supplier
+files that the allow-list does not cover, and data uploaded by software
+under the computer account. The detection could not run in the SIEM
+before 11 January, when change CHG-2027-0007 corrected the proxy's
+<code>bytes_out</code> field that Session 03 found broken. Its two-week
+trial therefore cannot end before 25 January. The course gives
+GMB-DET-064 no written release plan of its own. Measured against the
+kind of limits in Lesson S05-L05, which were set for GMB-DET-062, it is
+failing: it raises well over five alerts on every day of the week. It is
+not ready for release as a direct alert until its allow-list has been
+tuned (Session 08). That is why the detection team feeds it to the risk
+rule as a contribution during its trial.</li>
+</ul>
+<p><strong>The bank's risk rule.</strong> Apply it exactly as
+written.</p>
+<ul>
+<li><strong>Entity.</strong> An entity is one user or one host. Every
+alert belongs to the user in its <code>user</code> column and,
+separately, to the host in its <code>host</code> column. When
+<code>user</code> is <code>-</code>, the alert belongs to the host only;
+<code>-</code> is not an entity.</li>
+<li><strong>Base scores.</strong> GMB-DET-061: 20. GMB-DET-062: 30.
+GMB-DET-063: 30. GMB-DET-064: 40.</li>
+<li><strong>Score.</strong> An entity's score is the sum of the base
+scores of the <strong>different</strong> detections that raised at least
+one alert on it during the week. A detection counts <strong>once per
+entity</strong>, however many alerts it raised.</li>
+<li><strong>Window.</strong> The whole alert file, Monday 2027-01-18 to
+Friday 2027-01-22.</li>
+<li><strong>Threshold.</strong> Raise one risk alert for every entity
+whose score is <strong>80 or more</strong>.</li>
+<li>Users and hosts are scored separately, and their scores are never
+added together.</li>
+<li>The scoring table also lists two multipliers with
+<code>in_use</code> set to <code>false</code>. They were proposed and
+not adopted. Do not apply them.</li>
+</ul>
+<h2 id="tasks">Tasks</h2>
+<h3 id="task-1-build-the-risk-detection">Task 1: build the risk
+detection</h3>
+<p><strong>Spreadsheet method.</strong></p>
+<ol type="1">
+<li>Put <code>gmb9-entities.csv</code> and <code>gmb9-alerts.csv</code>
+into one workbook as two sheets, and rename the sheets
+<code>entities</code> and <code>alerts</code>. Check that
+<code>timestamp_utc</code> is still readable, and that both sheets have
+all their rows. Freeze the header rows.</li>
+<li>On the <code>entities</code> sheet, use the first four empty
+columns, one for each detection. With the shipped column order these are
+I, J, K and L. Type the detection ids <code>GMB-DET-061</code> to
+<code>GMB-DET-064</code> into I1 to L1.</li>
+<li>In I2, count the alerts of that detection on the entity in column A:
+once on the alerts' <code>user</code> column (H) and once on their
+<code>host</code> column (I). Check the letters against your own header
+row.</li>
+</ol>
+<pre class="text"><code>=COUNTIFS(alerts!$H:$H,$A2,alerts!$C:$C,I$1)+COUNTIFS(alerts!$I:$I,$A2,alerts!$C:$C,I$1)</code></pre>
+<ol start="4" type="1">
+<li>Copy I2 across to L2 and then down to the last entity. No user has
+the same name as a host, so the two counts never count one alert twice
+for the same entity.</li>
+<li>In M1 type <code>score</code>, and in M2:</li>
+</ol>
+<pre class="text"><code>=20*(I2&gt;0)+30*(J2&gt;0)+30*(K2&gt;0)+40*(L2&gt;0)</code></pre>
+<ol start="6" type="1">
+<li>In N1 type <code>alerts</code>, and in N2 add the four counts:
+<code>=SUM(I2:L2)</code>. In O1 type <code>detections</code>, and in O2
+count how many of the four are above 0:
+<code>=COUNTIF(I2:L2,"&gt;0")</code>. Copy M2 to O2 down.</li>
+<li>Filter <code>score</code> for values of 80 or more.</li>
+<li>For the evidence, filter the <code>alerts</code> sheet by each
+entity, in the <code>user</code> column for a user or in the
+<code>host</code> column for a host. The file is in time order, so the
+first and last rows shown are the first and last alerts. Clear the
+filter before the next entity.</li>
+</ol>
+<p><strong>Then:</strong></p>
+<ol type="1">
+<li>Write the detection logic in SPL. It must read the alerts, attribute
+them to users and hosts, count each detection once per entity, apply the
+scores and the threshold, and end by producing the fields a triage
+analyst needs, a severity and the ATT&amp;CK technique tags of the
+detections that contributed. Lesson S09-L02 shows the pattern.</li>
+<li>Write the detection in Sigma from <code>sigma-template.txt</code>: a
+base rule, or two, that selects the four detections' alerts, and a
+correlation rule for each kind of entity. Check that each correlation
+still sees <strong>every</strong> alert that belongs to its kind of
+entity under the bank's rule, including those whose <code>user</code> is
+<code>-</code>. Sigma cannot read the scoring table, so say in the
+description what your rule selects instead.</li>
+<li>Apply the bank's rule to the files. For each risk alert record: the
+entity, its score, the detections that contributed, the number of alerts
+on the entity, and the <code>event_id</code> of its first and last
+alert. Add the total number of risk alerts.</li>
+<li>Say which of your risk alerts belong together as one investigation,
+and why.</li>
+</ol>
+<h3 id="task-2-compare-it-with-a-simple-count">Task 2: compare it with a
+simple count</h3>
+<p>A colleague suggests something easier. <strong>The count
+rule</strong>, for comparison only: raise an entity when it has
+<strong>3 or more alerts</strong> in the week, whatever the detection.
+The same entities, the same week, no scores.</p>
+<p>Filter your <code>alerts</code> column for 3 or more, and record:</p>
+<ol type="1">
+<li>how many entities the count rule raises, and how many of them the
+risk rule also raises;</li>
+<li>of the others, how many have alerts from one detection only, and the
+largest number of different detections that any of them has.</li>
+</ol>
+<p>Then explain in three or four sentences what the count rule measures,
+what the risk rule measures, and why the difference matters to the
+triage team.</p>
+<h3 id="task-3-know-the-designs-limits">Task 3: know the design's
+limits</h3>
+<ol type="1">
+<li><strong>Do the scores matter?</strong> Using only the four base
+scores and the threshold, work out by arithmetic whether the bank's rule
+selects the same entities as "alerts from three different detections".
+Say what this means for your Sigma rule.</li>
+<li><strong>What can never be raised?</strong> Name the combinations of
+detections that can never reach 80, and say what kind of intrusion the
+rule will therefore never show anyone. Then read the four detections'
+logic again: which of them can fire on a server, and what is the highest
+score that a server can reach?</li>
+<li><strong>Move the threshold.</strong> Filter <code>score</code> for
+70 or more, and record how many entities would be raised in total. Then
+clear that filter, filter <code>detections</code> for 2 or more, and
+record how many entities the rule "two or more different detections"
+would raise. Are the two results the same, and what do the scores do
+here that they did not do in question 1? What would the bank gain and
+lose by moving to 70, and what evidence would you want before you made
+it?</li>
+<li><strong>The window.</strong> Explain in one or two sentences what a
+rule that adds up each calendar day separately would miss.</li>
+</ol>
+<h3 id="task-4-write-the-runbook">Task 4: write the runbook</h3>
+<p>In class, fill in the first steps and the decisions. Finish the rest
+at home.</p>
+<p>Write the triage runbook for your <strong>risk detection</strong>,
+using <code>runbook-template.txt</code>. It is not a runbook for the
+four separate detections. Aim for 600 to 900 words. It must contain:</p>
+<ol type="1">
+<li>the fields that the alert carries and what they mean;</li>
+<li>the first steps in order, each with a question, a place to look, and
+what to do with each answer;</li>
+<li>for each of the four contributing detections, the question that an
+analyst must answer, and where to look;</li>
+<li>the conditions for escalating now, for containing, and for closing
+as harmless;</li>
+<li>what to record, and what to do when a new alert arrives for the same
+entity.</li>
+</ol>
+<p>Use these facts about the bank:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Fact</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Where the events are</td>
+<td>Workstation security events in <code>gmb_wineventlog_ws</code>;
+server security events in <code>gmb_wineventlog</code>; Sysmon in
+<code>gmb_sysmon</code>; web proxy in <code>gmb_proxy</code>; Microsoft
+365 audit in <code>gmb_m365</code></td>
+</tr>
+<tr class="even">
+<td>Files on a host</td>
+<td>The EDR console shows a program's path and file hash, and can
+isolate the host</td>
+</tr>
+<tr class="odd">
+<td>Not in the SIEM</td>
+<td>Shift rotas and leave records (ask the line manager); change records
+(in the bank's change system)</td>
+</tr>
+<tr class="even">
+<td>Containment for a risk alert</td>
+<td>Responders isolate a host through the EDR console and the identity
+team disables an account. <strong>Both need the shift lead's
+agreement.</strong> Under Session 02's requirements, a triage analyst
+may isolate a workstation when the documented response of a specific
+detection says so. That rule still stands. A risk alert is an
+accumulation of alerts, not a confirmed behaviour, so it needs the shift
+lead</td>
+</tr>
+</tbody>
+</table></div>
+<p>If your runbook tells the analyst to compare with colleagues, it must
+say what that comparison can and cannot show (Lesson S09-L05).</p>
+<p><strong>Try it.</strong> Choose <strong>one</strong> risk alert from
+Task 1. List its contributing alerts in time order, in UTC and in Gulf
+time. Then, following your own runbook, write the first three checks an
+analyst would make on this alert, and what each possible answer would
+lead to. Do not write a verdict.</p>
+<h2 id="what-to-submit">What to submit</h2>
+<p><strong>The limit.</strong> One answer holds at most 20,000
+characters, counting spaces and line ends, and no attachment. Text
+beyond that is lost, and you may see no warning. Keep yours under
+18,000.</p>
+<p>Submit one answer through the practical "Lab 09 deliverable" on the
+platform:</p>
+<ol type="1">
+<li><strong>The logic in SPL</strong>, one command per line, ending with
+the triage fields, a severity and the ATT&amp;CK technique tags.</li>
+<li><strong>The Sigma rules</strong>, copied from your filled-in
+template.</li>
+<li><strong>The result on the course dataset</strong>: the number of
+risk alerts, and for each one the entity, its score, the contributing
+detections, the number of alerts and the <code>event_id</code> of the
+first and last alert; and which of them belong together.</li>
+<li><strong>The comparison</strong> from Task 2: the four numbers and
+your explanation.</li>
+<li><strong>A short justification</strong> (about 200 to 300 words): the
+assumption behind the scores, the threshold, the window and counting
+once per entity, and your answers to Task 3.</li>
+<li><strong>The runbook</strong>, without the template's instruction
+lines, and your three checks for one risk alert.</li>
+</ol>
+<p>The SPL is marked as written logic. You do not need to have run it,
+and you do not need Splunk for any part of the lab. Splunk Enterprise
+Security is not needed either.</p>
+<h2 id="if-you-have-splunk">If you have Splunk</h2>
+<p>This section is optional. Everything above can be completed from the
+files alone, and the correct answers are the same whichever path you
+use.</p>
+<ul>
+<li>Load <code>gmb9-alerts.json</code> into an index named
+<code>de101</code> with the source type <code>de101:alerts</code>. These
+are course names. Take each event's time from
+<code>timestamp_utc</code>, which is UTC in the format
+<code>%Y-%m-%d %H:%M:%S</code>. Check that the number of events equals
+the number of rows in the file.</li>
+<li>Upload <code>gmb9-entities.csv</code> as a lookup table and give it
+a lookup definition named <code>gmb9_entities</code>, so that your
+search can add the department and the other context.</li>
+<li>The alerts already have a field named <code>host</code>. Splunk has
+a default field with the same name, which may hold the name of the
+computer you loaded the file from. Before you trust a result, check that
+<code>host</code> shows names such as <code>GMB-WKS-DXB-049</code>. If
+it does not, load the column under another name, such as
+<code>alert_host</code>, and use that name in your search.</li>
+<li>Set the time range from 18 January 2027 00:00:00 UTC up to, but not
+including, 23 January 2027 00:00:00 UTC.</li>
+<li>If your search gives a different result from your spreadsheet, treat
+the difference as a finding: work out which entity is in one result and
+not in the other, and which method applied the bank's rule
+correctly.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Sigma correlation rules specification</em>, v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md</a></li>
+<li><em>mvexpand</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/mvexpand">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/mvexpand</a></li>
+<li><em>stats</em> command, Splunk Enterprise 10.9 SPL Search Reference,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/stats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/stats</a></li>
+<li><em>COUNTIFS function</em>, Microsoft Support, Microsoft: <a
+href="https://support.microsoft.com/en-us/excel/functions/countifs-function">https://support.microsoft.com/en-us/excel/functions/countifs-function</a></li>
+<li><em>Valid Accounts: Domain Accounts</em> (T1078.002), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1078/002/">https://attack.mitre.org/techniques/T1078/002/</a></li>
+<li><em>Remote Services: Remote Desktop Protocol</em> (T1021.001), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1021/001/">https://attack.mitre.org/techniques/T1021/001/</a></li>
+<li><em>Scheduled Task/Job: Scheduled Task</em> (T1053.005), MITRE
+ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1053/005/">https://attack.mitre.org/techniques/T1053/005/</a></li>
+<li><em>Exfiltration Over Web Service: Exfiltration to Cloud
+Storage</em> (T1567.002), MITRE ATT&amp;CK v20.1: <a
+href="https://attack.mitre.org/techniques/T1567/002/">https://attack.mitre.org/techniques/T1567/002/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S09-L05.html">← S09-L05 — Handing over an alert: enrichment, context and the runbook</a><a href="S10-L01.html">S10-L01 — Metrics That Are Hard to Game →</a></nav></main></body></html>

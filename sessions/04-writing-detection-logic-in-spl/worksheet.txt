@@ -1,0 +1,21 @@
+Lab 04 deliverable: three detections for Gulf Meridian Bank
+
+Complete Lab 04 (see the lab lesson in this session) using gmb-windows-security and gmb-sysmon, then copy this template into your answer and fill in every line for each of the three detections. Write the SPL one command per line. Copy the Sigma rule from your filled-in sigma-template.txt. Give the count and every matching event_id value. Keep each justification to about 150 to 250 words. You do not need Splunk; the SPL is marked as written logic. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
+
+Detection 1: successful logon after repeated failures
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each qualifying successful logon:
+- Justification (assumption behind each constant; look-alike events excluded and the condition that excludes each; one blind spot):
+
+Detection 2: encoded PowerShell outside the deployment agent
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each matching process start:
+- Justification (assumption behind each constant; look-alike events excluded and the condition that excludes each; one blind spot):
+
+Detection 3: new service outside the approved folders
+- SPL (ending with the triage fields, a severity and an ATT&CK technique tag):
+- Sigma rule:
+- Result: count, and the event_id of each matching new-service event:
+- Justification (assumption behind each constant; look-alike events excluded and the condition that excludes each; one blind spot):

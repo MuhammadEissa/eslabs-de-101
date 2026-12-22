@@ -1,0 +1,444 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S04-L05 — Readable logic and stated assumptions | DE 101</title><meta name="description" content="Session 04: Writing Detection Logic in SPL"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/04-writing-detection-logic-in-spl/S04-L05-readable-logic-and-stated-assumptions.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Writing Detection Logic in SPL</p><h1>S04-L05 — Readable logic and stated assumptions</h1><h2 id="overview">Overview</h2>
+<p>A detection is read far more often than it is written: by the analyst
+triaging its alerts, by the reviewer approving it, by the engineer who
+inherits it next year, and by whoever has to explain to an auditor why
+it did or did not fire. If they cannot follow the logic, or cannot see
+why a threshold is 10 and not 20, they cannot trust it, tune it or fix
+it. This lesson shows how to lay out SPL so that it reads like a
+sentence, and how to give every constant a stated assumption that
+someone else can check and challenge.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S04-O5</strong> Write logic another analyst can read,
+with a stated assumption for every constant</li>
+<li><strong>DE101-S04-O3</strong> Avoid the common logic errors: wrong
+time window, unbounded wildcards, case and encoding evasion, counting
+the wrong thing</li>
+</ul>
+<h2 id="1-who-reads-a-detection-and-what-they-need">1. Who reads a
+detection, and what they need</h2>
+<p>Session 01 named <strong>explainable</strong> as one of the five
+properties of a good detection: its logic, purpose and limits can be
+understood by someone other than its author, through readable logic,
+stated assumptions and documentation. This lesson is about the first two
+of those.</p>
+<p>Four readers matter, and each needs something slightly different:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Reader</th>
+<th>What they are trying to do</th>
+<th>What they need from the logic</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Triage analyst</td>
+<td>Decide quickly whether an alert is real</td>
+<td>To see in seconds what was matched and why it fired</td>
+</tr>
+<tr class="even">
+<td>Reviewer</td>
+<td>Approve the detection for production</td>
+<td>To check each condition against the requirement, and each constant
+against evidence</td>
+</tr>
+<tr class="odd">
+<td>Next engineer</td>
+<td>Tune or fix it, often months later</td>
+<td>To change one constant without breaking another, and to know which
+constants were guesses</td>
+</tr>
+<tr class="even">
+<td>Auditor or incident reviewer</td>
+<td>Understand why it did or did not fire on a given day</td>
+<td>To reconstruct its decision from the logic and its recorded
+assumptions</td>
+</tr>
+</tbody>
+</table></div>
+<p>None of them has the author beside them. <strong>Readable
+logic</strong> is detection logic written so that a competent analyst
+who did not write it can state, in plain words, what it selects, what it
+counts and when it fires, without running it. It is not about being
+short. A three-line search that nobody can explain is less readable than
+a nine-line one that reads top to bottom.</p>
+<h2 id="2-laying-out-spl-so-it-reads-like-a-sentence">2. Laying out SPL
+so it reads like a sentence</h2>
+<p>These conventions are the ones this course uses in every query. None
+is a Splunk rule; together they make a search read as a sequence of
+steps.</p>
+<p><strong>One command per line, each line starting with the
+pipe.</strong> Every line then answers one question: what is kept, what
+is calculated, what is counted, what is decided, what is shown.</p>
+<p><strong>Filter first, with field and value pairs.</strong> The first
+line names the index, the source type and the event codes, so the reader
+knows at once which data the detection reads, and the search reads less
+of it.</p>
+<p><strong>Normalise once, near the top.</strong> One <code>eval</code>
+that lowers the account and host names, strips quotes from paths and
+gives missing fields a value. Every later line can then compare values
+without repeating the cleaning, and the reader can see in one place what
+was cleaned.</p>
+<p><strong>Name fields for what they mean.</strong>
+<code>failures_10m</code>, <code>distinct_accounts</code> and
+<code>first_seen</code> tell the reader what a number is.
+<code>c</code>, <code>x</code> and <code>count2</code> do not. Use
+<code>as</code> in every <code>stats</code> that produces a number you
+will test.</p>
+<p><strong>Make the decision one visible line.</strong> The threshold or
+condition that turns rows into alerts sits on its own line, as a
+<code>where</code> with named fields, such as
+<code>| where distinct_accounts &gt;= 10</code>. A reader looking for
+"when does it fire?" finds it at once.</p>
+<p><strong>End with what the analyst needs.</strong> A final
+<code>table</code> or <code>stats</code> lists the fields for triage in
+a sensible order: when, who, where, what, and why it fired.</p>
+<p><strong>Prefer explicit forms to clever ones.</strong> A list of
+approved values in a lookup is easier to read and to change than a long
+<code>OR</code> chain. Separate <code>where</code> lines for separate
+conditions are easier to review than one line with nested brackets. A
+regular expression may be the right tool, but write beside it, in the
+documentation, what it is meant to match and what it must not match.</p>
+<p>Splunk's Search Manual (the 10.9 edition) also describes comments
+inside a search, enclosed in backtick characters. This course keeps
+explanations beside the query, in the detection's documentation, rather
+than inside it: the explanation then survives copy and conversion to
+Sigma, and the query stays easy to paste.</p>
+<h2 id="3-constants-and-stated-assumptions">3. Constants and stated
+assumptions</h2>
+<p>Lesson S04-L01 defined a <strong>constant</strong> as a fixed value
+written into detection logic, such as a threshold, a window length or a
+list of approved values. A <strong>stated assumption</strong> is the
+written reason for a constant: what the value assumes about the
+environment or the attacker, the evidence for it, what goes wrong if it
+is false, and when it will be checked again.</p>
+<p>Every constant is a bet, as Session 01 put it. The stated assumption
+makes the bet visible, so that someone can see it is a bet and check
+whether it still holds. The course records each one as a short
+<strong>assumption record</strong> with five parts:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Question it answers</th>
+<th>Example (the L01 spraying detection's threshold)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Value</td>
+<td>What is the constant?</td>
+<td>10 distinct accounts per source in 30 minutes</td>
+</tr>
+<tr class="even">
+<td>Assumption</td>
+<td>What does it assume?</td>
+<td>One source at the bank normally fails against no more than two or
+three accounts</td>
+</tr>
+<tr class="odd">
+<td>Evidence</td>
+<td>What shows the assumption is true?</td>
+<td>On the measured day, no source other than the spray exceeded
+two</td>
+</tr>
+<tr class="even">
+<td>If false</td>
+<td>What breaks, and how would we notice?</td>
+<td>A new shared kiosk or gateway would raise false positives; the alert
+volume would show it</td>
+</tr>
+<tr class="odd">
+<td>Review</td>
+<td>When is it checked again?</td>
+<td>Quarterly, and whenever a shared device or gateway is added</td>
+</tr>
+</tbody>
+</table></div>
+<p>Constants come in five kinds, and each kind has its own typical
+evidence:</p>
+<ul>
+<li><strong>Thresholds</strong>: counts and rates. Evidence is a
+measured baseline of normal activity, ideally over several weeks, not
+one day.</li>
+<li><strong>Windows</strong>: how quickly the behaviour must happen.
+Evidence is how fast the attack usually runs, from testing or threat
+reports, and how fast the benign activity runs.</li>
+<li><strong>Lists</strong>: approved paths, approved parents, admin
+tools, exempt accounts. Evidence is an authoritative source: the
+software inventory, the change process, the IT account register. Lists
+live better in lookups with an owner than inline in the query.</li>
+<li><strong>Patterns</strong>: name conventions, prefixes and regular
+expressions. Evidence is the standard that defines them, and tests
+showing each pattern matches what it should and nothing else.</li>
+<li><strong>Severity and scope rules</strong>: which assets or accounts
+raise or lower the severity, and which hosts are in scope. Evidence is
+an agreement with the SOC lead or the asset owners.</li>
+</ul>
+<p>Two things a stated assumption is not. It is not a justification
+after the fact: "10 because that is what we picked" is a value, not an
+assumption. And it is not a promise that the value is right: "assumed,
+not yet measured; review after 30 days of alerts" is an honest
+assumption, and much better than silence.</p>
+<h2 id="4-before-and-after-rewriting-an-unreadable-detection">4. Before
+and after: rewriting an unreadable detection</h2>
+<p>Gulf Meridian Bank's SOC inherited this detection, named "Locked
+screen attacks", with no documentation:</p>
+<pre class="spl"><code>index=de101 4625 7 | eval u=lower(TargetUserName) | stats count by host u | where count&gt;3</code></pre>
+<p>Read it as a reviewer would. <code>4625 7</code> are bare search
+terms tied to no field, so the reader cannot tell whether "7" is meant
+to be the logon type or something else in the event, and the search does
+not say it reads only Windows event 4625 with logon type 7. Written as
+field and value pairs, the intent would be unambiguous. <code>u</code>
+and <code>count</code> say nothing. "3" has no reason. There is no time
+window apart from whatever range the schedule uses, and that is not
+written down. It also counts events per host and user, which is probably
+right, but nobody can tell.</p>
+<p>After asking the SOC lead what it was meant to find, the requirement
+turned out to be: notice someone repeatedly failing to unlock a
+workstation that is locked with another person's session, which suggests
+someone trying to guess the password of the person who walked away. The
+rewritten logic:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4625 LogonType=7 host=&quot;GMB-WKS-*&quot;
+| eval account=lower(TargetUserName)
+| bin _time span=15m
+| stats count as failed_unlocks min(timestamp_utc) as first_utc max(timestamp_utc) as last_utc by _time host account
+| where failed_unlocks &gt;= 5
+| table first_utc last_utc host account failed_unlocks</code></pre>
+<p>In plain words: keep failed unlocks (logon type 7) on workstations;
+count them per workstation and account in 15-minute buckets; alert when
+one account fails five or more times on one workstation in a bucket;
+show when, where, who and how many.</p>
+<p>And its assumption records, in short form:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Constant</th>
+<th>Assumption</th>
+<th>Evidence</th>
+<th>Review</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Logon type 7 on <code>GMB-WKS-*</code></td>
+<td>Unlock failures on workstations are the behaviour; servers are
+covered elsewhere</td>
+<td>Microsoft's logon type list; the bank's host naming standard</td>
+<td>When the naming standard changes</td>
+</tr>
+<tr class="even">
+<td>5 failed unlocks</td>
+<td>A person mistyping their own password rarely fails five times
+running</td>
+<td>Assumed, not yet measured (section 5 shows how to measure it)</td>
+<td>30 days after release, then quarterly</td>
+</tr>
+<tr class="odd">
+<td>15-minute buckets</td>
+<td>Someone guessing at an unattended desk does so within a short
+visit</td>
+<td>Assumed; fixed buckets can split a burst at the edge, accepted for
+cost</td>
+<td>With the threshold</td>
+</tr>
+</tbody>
+</table></div>
+<p>The rewritten detection does not have to be perfect. It has to be
+explainable: a reviewer can now disagree with "5" or with "15 minutes"
+for a stated reason, which was impossible before. It also keeps the
+honest note that two constants are assumptions awaiting evidence.</p>
+<h2 id="5-turning-an-assumption-into-evidence">5. Turning an assumption
+into evidence</h2>
+<p>"Assumed, not yet measured" is honest, but it should not stay that
+way for long. Most thresholds and windows can be measured with the same
+data the detection reads, by running the detection's own grouping
+without its decision line and looking at what normal activity
+produces.</p>
+<p>For the failed-unlock detection, the measurement keeps everything up
+to the <code>stats</code> and then asks how often each count occurs:</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security windows_event_code=4625 LogonType=7 host=&quot;GMB-WKS-*&quot; earliest=-30d
+| eval account=lower(TargetUserName)
+| bin _time span=15m
+| stats count as failed_unlocks by _time host account
+| stats count as buckets by failed_unlocks</code></pre>
+<p>The first <code>stats</code> produces one row per workstation,
+account and 15-minute bucket; the second counts how many buckets had one
+failure, how many had two, and so on. That small table is the evidence.
+If, over 30 days, no bucket of ordinary activity went above three, a
+threshold of five has a margin of two above the worst normal case, and
+the assumption record can say so with a date. If a few buckets reached
+six or seven, the record must explain them (a known user, a faulty
+keyboard, a shared PC) before the threshold is set, or the detection
+will start life noisy.</p>
+<p>Applied to the one day in the course files (worked out from the CSV,
+not run in Splunk), there were 20 failed unlocks on workstations,
+falling into 9 workstation, account and bucket groups, and no group had
+more than three. That is consistent with a threshold of five, but it is
+one day, so the record says "one day measured; confirm over 30
+days".</p>
+<p>Three cautions make the measurement trustworthy:</p>
+<ul>
+<li><strong>Measure over enough time.</strong> A week includes a Monday
+morning; a month includes a month end. A single day can miss the busiest
+pattern.</li>
+<li><strong>Remove known attacks from the baseline.</strong> If the
+measured period contains an incident, its events inflate "normal" and
+push the threshold up to where it would miss that incident next
+time.</li>
+<li><strong>Keep the measurement search.</strong> Save it with the
+detection, so the next reviewer can rerun it when the assumption is due
+for review, and compare.</li>
+</ul>
+<p>The same approach works for windows (measure how long benign bursts
+last) and for lists (count which values occur, and who owns each). It is
+also the first half of what Session 08 calls tuning with evidence.</p>
+<h2 id="6-readability-and-the-logic-errors">6. Readability and the logic
+errors</h2>
+<p>Readable logic is also how logic errors are caught. Each error in
+Lesson S04-L03 is easier to see in a well-laid-out search:</p>
+<ul>
+<li><strong>A wrong time window</strong> shows up when the window is a
+named constant with an assumption record, because the reviewer can ask
+"is 15 minutes how fast this happens?"</li>
+<li><strong>An unbounded wildcard</strong> stands out on a filter line
+of its own, and its assumption record has to say what it is meant to
+match.</li>
+<li><strong>Case and encoding evasion</strong> is checked in the single
+normalising <code>eval</code>: if a compared field is not lowered there,
+the reviewer asks why.</li>
+<li><strong>Counting the wrong thing</strong> is visible when the count
+has a meaningful name. <code>failed_unlocks</code> per <code>host</code>
+and <code>account</code> invites the question "is that the unit we
+want?" where <code>count</code> does not.</li>
+</ul>
+<p>A review checklist for readability, which pairs with the pre-release
+checklist in Lesson S04-L03:</p>
+<ol type="1">
+<li>Can you state, in one or two plain sentences, what the logic
+selects, counts and decides, without running it?</li>
+<li>Does the first line name the index, source type and event
+codes?</li>
+<li>Is all normalisation in one place, and does it cover every field
+compared in <code>where</code>, <code>eval</code> or a lookup?</li>
+<li>Does every number and every list have an assumption record with
+evidence or an honest "assumed, not yet measured"?</li>
+<li>Is the firing condition one visible line with named fields?</li>
+<li>Does the output show what an analyst needs, in a sensible
+order?</li>
+<li>Does the Sigma version say the same thing, and do its
+<code>description</code>, <code>falsepositives</code>,
+<code>level</code> and <code>tags</code> match the documentation?</li>
+</ol>
+<h2 id="7-spl-and-sigma-side-by-side">7. SPL and Sigma side by side</h2>
+<p>This session writes every detection twice: in SPL, which runs in
+Splunk, and in Sigma, the vendor-neutral format that can be converted
+into the query language of many SIEMs. Writing both is a readability
+exercise in itself. Sigma forces you to name each selection and to write
+the condition in words, such as
+<code>selection and not filter_it</code>, and its fields for a
+description, expected false positives, a level and tags ask for exactly
+the context and assumptions this lesson is about.</p>
+<p>The two do not always say the same thing with the same ease. Sigma
+has no lookup command, its time modifiers are "not designed to handle
+timezone or format conversions", and a "followed by" sequence needs a
+correlation rule, which is a separate specification. When your Sigma
+version cannot say something the SPL says, write that in the rule's
+description, as the worked detections in this session do. Session 05
+covers what converts cleanly and what does not.</p>
+<p>For the lab, each detection you submit is a small record: the SPL,
+ending with the triage fields, a severity and an ATT&amp;CK technique
+tag; the Sigma rule; the result on the course files; and a short
+justification that names the constants, their assumptions, and the
+look-alike events your logic had to exclude. A
+<strong>look-alike</strong> is an event that resembles the targeted
+behaviour closely enough for a simpler or careless version of the logic
+to select it, but is not that behaviour, such as an approved tool doing
+the same thing for a good reason. The conventions in this lesson are how
+you make that record easy for your instructor to check.</p>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A colleague's detection contains <code>| where c &gt; 7</code>. What
+two questions should a reviewer ask, and what would a readable version
+of the line look like?</li>
+</ol>
+<p>Answer: What is <code>c</code> a count of (events, accounts, hosts?),
+and why 7 (what assumption and evidence?). A readable version names the
+field for its meaning, such as
+<code>| where failed_logons_30m &gt;= 8</code>, with an assumption
+record for the number and a clear choice between "more than 7" and "at
+least 8".</p>
+<ol start="2" type="1">
+<li>An assumption record says "Threshold: 50. Assumption: none needed,
+this is the vendor default." Why is that not a stated assumption, and
+what would you write instead?</li>
+</ol>
+<p>Answer: It records where the value came from, not what it assumes
+about this environment, and gives no evidence or review date. Write what
+the value assumes about normal activity at the bank (for example, the
+normal daily maximum per host), the evidence or "assumed, not yet
+measured", what breaks if it is wrong, and when it will be reviewed.</p>
+<ol start="3" type="1">
+<li>Why does this course put the explanation of a query in its
+documentation rather than in comments inside the search?</li>
+</ol>
+<p>Answer: The documentation survives copying the query and converting
+it to Sigma or another SIEM, keeps the query easy to paste and run, and
+sits beside the other parts of the record (assumptions, blind spots,
+false positives) where reviewers look for them.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Assumption record</strong> — A short written record for one
+constant in a detection: its value, what it assumes, the evidence, what
+breaks if it is false, and when it will be reviewed.</li>
+<li><strong>Constant</strong> — A fixed value written into detection
+logic, such as a threshold, a window length or a list of approved
+values; each needs a stated assumption.</li>
+<li><strong>Explainable</strong> — Of a detection: its logic, purpose
+and limits can be understood by someone other than its author, through
+readable logic, stated assumptions and documentation.</li>
+<li><strong>Look-alike</strong> — An event that resembles the targeted
+behaviour closely enough for a simpler or careless version of the logic
+to select it, but is not that behaviour.</li>
+<li><strong>Readable logic</strong> — Detection logic written so that a
+competent analyst who did not write it can state in plain words what it
+selects, counts and decides, without running it.</li>
+<li><strong>Stated assumption</strong> — The written reason for a
+constant: what the value assumes about the environment or the attacker,
+with its evidence and review date.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Four readers depend on a detection's logic: the triage analyst, the
+reviewer, the next engineer and the auditor. None has the author beside
+them.</li>
+<li>Lay SPL out as steps: one command per line, filter first, normalise
+once, name fields for their meaning, one visible firing condition, and
+analyst-ready output.</li>
+<li>Give every constant an assumption record: value, assumption,
+evidence, what breaks if false, and review date. "Assumed, not yet
+measured" is honest; silence is not.</li>
+<li>Readable logic is how logic errors are caught: named windows,
+bounded wildcards on their own lines, one normalising step and
+meaningful counts.</li>
+<li><strong>Practical takeaway:</strong> before you submit any
+detection, say its logic aloud in two sentences and write an assumption
+record for every number and list in it.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>Add comments to searches</em>, Splunk Enterprise 10.9 Search
+Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/use-the-search-app/add-comments-to-searches">https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.9/use-the-search-app/add-comments-to-searches</a></li>
+<li><em>stats</em> command, Splunk Enterprise 10.9 SPL Search Reference,
+Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/stats">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/stats</a></li>
+<li><em>Sigma rules specification</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+<li><em>Alerting and Detection Strategy framework</em>, Palantir: <a
+href="https://github.com/palantir/alerting-detection-strategy-framework">https://github.com/palantir/alerting-detection-strategy-framework</a></li>
+<li><em>4625(F): An account failed to log on</em>, Microsoft Learn: <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-L04.html">← S04-L04 — Adding context at search time</a><a href="S04-lab.html">Lab 04 — Write three detections →</a></nav></main></body></html>

@@ -1,0 +1,501 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S04-L04 — Adding context at search time | DE 101</title><meta name="description" content="Session 04: Writing Detection Logic in SPL"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">DE 101</a><a href="https://github.com/MuhammadEissa/eslabs-de-101/blob/main/sessions/04-writing-detection-logic-in-spl/S04-L04-adding-context-at-search-time.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Writing Detection Logic in SPL</p><h1>S04-L04 — Adding context at search time</h1><h2 id="overview">Overview</h2>
+<p>An alert that says only "account X, host Y, event 4625" sends the
+analyst off to look things up: whose account is it, is it a person or a
+service, what does the host do, how worried should they be, and what
+kind of attack is this? Every minute spent looking that up is a minute
+not spent deciding. This lesson shows how to put the answers into the
+detection itself, at search time, with asset and identity lookups, a
+severity worked out by rule, and technique tags, and how to do it
+without creating new blind spots.</p>
+<h2 id="learning-objectives">Learning objectives</h2>
+<ul>
+<li><strong>DE101-S04-O4</strong> Add context at search time: asset and
+identity lookups, severity, technique tags</li>
+</ul>
+<h2 id="1-what-the-analyst-needs-in-the-alert">1. What the analyst needs
+in the alert</h2>
+<p><strong>Context</strong> is the information added to an alert, beyond
+the matching events themselves, that an analyst needs to judge it: who
+the account belongs to, what the system is for, how much it matters, and
+what technique the behaviour represents. <strong>Enrichment</strong> is
+the act of adding that context, either when the detection runs (at
+search time) or later, by hand or by an automation tool.</p>
+<p>Doing it at search time has three advantages. The context is the same
+for every alert of that detection, rather than depending on which
+analyst looked it up. It can change the result: an alert on a critical
+server can be given a higher severity, and an alert about a test account
+can be suppressed. And it is recorded with the alert, so a reviewer
+months later sees what the analyst saw.</p>
+<p>A useful test is to ask what the analyst would search for in the
+first five minutes of triage, then put the answers into the alert. For
+an authentication alert at Gulf Meridian Bank that usually means:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Where the answer comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Whose account is this, and is it a person, an administrator or a
+service?</td>
+<td>Identity lookup</td>
+</tr>
+<tr class="even">
+<td>Is the account active, disabled or a leaver?</td>
+<td>Identity lookup, fed from HR and the directory</td>
+</tr>
+<tr class="odd">
+<td>What does this host do, and how critical is it?</td>
+<td>Asset lookup</td>
+</tr>
+<tr class="even">
+<td>Who owns the host, and in which site is it?</td>
+<td>Asset lookup</td>
+</tr>
+<tr class="odd">
+<td>How urgent is this alert?</td>
+<td>Severity rule in the detection</td>
+</tr>
+<tr class="even">
+<td>What kind of attack does it suggest?</td>
+<td>Technique tag in the detection</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-lookups-in-spl">2. Lookups in SPL</h2>
+<p>A <strong>lookup</strong> is a table that Splunk matches against
+fields in events at search time, adding the table's other columns to
+each matching event. The common kind is a <strong>CSV lookup</strong>,
+which Splunk describes as "file-based lookups that match field values
+from your events to field values" in a table. Setting one up has two
+parts: you upload the lookup table file, and then "You must create a
+lookup definition from the lookup table file". Searches use the
+definition's name.</p>
+<p>The <code>lookup</code> command adds the columns:</p>
+<pre class="spl"><code>| lookup gmb_assets host AS asset OUTPUT role criticality site</code></pre>
+<p>Read it as: in the <code>gmb_assets</code> table, find the row whose
+<code>host</code> column equals this event's <code>asset</code> field,
+and copy its <code>role</code>, <code>criticality</code> and
+<code>site</code> columns into the event. The <code>AS</code> clause
+maps a lookup column to an event field with a different name. Two output
+keywords behave differently: "If the OUTPUT clause is specified, the
+output lookup fields overwrite existing fields", while with
+<code>OUTPUTNEW</code> "the lookup is not performed for events in which
+the output fields already exist". Use <code>OUTPUT</code> unless you
+deliberately want to keep values the event already has.</p>
+<p>Three practical rules follow from Splunk's documentation and from
+experience with lookups that went wrong.</p>
+<p><strong>Normalise the keys.</strong> A CSV lookup defined in Splunk
+Web has a "Case sensitive match" option that is "Selected by default".
+If the table says <code>gmb-fs01</code> and the event says
+<code>GMB-FS01</code>, they do not match. Store every key in lower case,
+and lower the event field before the lookup, as Lesson S04-L03
+recommended for comparisons.</p>
+<p><strong>Decide what happens when there is no match.</strong> Splunk's
+<code>lookup</code> page does not say what the output fields contain
+when no row matches, so do not leave it to chance. Give each output
+field an explicit default straight after the lookup with
+<code>coalesce</code>, which "returns the first value that is not
+NULL":</p>
+<pre class="spl"><code>| eval criticality=coalesce(criticality, &quot;unknown&quot;)</code></pre>
+<p>An "unknown" asset is itself useful context: a host missing from the
+asset table is either new or unmanaged, and both deserve a look.</p>
+<p><strong>Look at the table.</strong> Splunk's reference says to use
+<code>inputlookup</code> "to search the contents of a lookup table", so
+<code>| inputlookup gmb_assets</code> shows what the detection will
+match against. Check it when a detection's context looks wrong.</p>
+<h2 id="3-asset-and-identity-lookups">3. Asset and identity lookups</h2>
+<p>An <strong>asset lookup</strong> is a lookup keyed on a host name or
+address that adds what the system is, who owns it and how critical it
+is. An <strong>identity lookup</strong> is a lookup keyed on an account
+name that adds who the account belongs to, what kind of account it is
+and whether it is still active.</p>
+<p>A small part of Gulf Meridian Bank's two tables, as the SOC keeps
+them:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>host</th>
+<th>role</th>
+<th>criticality</th>
+<th>site</th>
+<th>owner_team</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>gmb-dc01</td>
+<td>domain controller</td>
+<td>critical</td>
+<td>DXB</td>
+<td>Infrastructure</td>
+</tr>
+<tr class="even">
+<td>gmb-fs01</td>
+<td>file server</td>
+<td>high</td>
+<td>DXB</td>
+<td>Infrastructure</td>
+</tr>
+<tr class="odd">
+<td>gmb-rds01</td>
+<td>remote desktop server</td>
+<td>high</td>
+<td>DXB</td>
+<td>End-user services</td>
+</tr>
+<tr class="even">
+<td>gmb-wks-dxb-001</td>
+<td>teller workstation</td>
+<td>medium</td>
+<td>DXB</td>
+<td>Branch operations</td>
+</tr>
+</tbody>
+</table></div>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>account</th>
+<th>account_type</th>
+<th>department</th>
+<th>status</th>
+<th>left_date</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>teller.dxb01</td>
+<td>person</td>
+<td>Branch operations</td>
+<td>active</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>svc-backup</td>
+<td>service</td>
+<td>Infrastructure</td>
+<td>active</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>adm-it01</td>
+<td>administrator</td>
+<td>IT support</td>
+<td>active</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>teller.dxb07</td>
+<td>person</td>
+<td>Branch operations</td>
+<td>left</td>
+<td>2026-10-31</td>
+</tr>
+</tbody>
+</table></div>
+<p>Designing them well matters more than the SPL that reads them:</p>
+<ul>
+<li><strong>One key column, normalised.</strong> Lower-case host names
+and account names, without domain prefixes, unless the detection needs
+the domain to tell two accounts apart.</li>
+<li><strong>Few, decision-ready columns.</strong>
+<code>criticality</code> with four agreed values beats a free-text
+"notes" column. Each column should answer a triage question.</li>
+<li><strong>A named source and refresh.</strong> The asset table is
+built from the bank's configuration database every night; the identity
+table from the HR leavers list and the directory every morning. Each
+table records when it was last built.</li>
+<li><strong>An owner.</strong> Someone is responsible for each table
+being right, and the detection's documentation names them.</li>
+</ul>
+<p>A lookup is data the detection depends on, so it can fail silently
+like any other data source. A stale identity table that still lists a
+leaver as active hides exactly the alert this lesson's worked detection
+exists to raise. Add the tables to the SOC's data health checks: alert
+if a table has not been rebuilt for two days, or if its row count drops
+sharply.</p>
+<h2 id="4-severity-at-search-time">4. Severity at search time</h2>
+<p><strong>Severity</strong> is the urgency a detection assigns to an
+alert, which decides how quickly and by whom it is handled. Setting one
+fixed severity for a detection treats every alert the same, whether it
+hits a teller's workstation or a domain controller. Working it out at
+search time, by a written rule, makes severity carry information.</p>
+<p>The <code>if</code> and <code>case</code> functions do this.
+<code>case</code> "accepts alternating conditions and values" and
+"returns the first value for which the condition evaluates to TRUE", so
+the order of the conditions is the order of precedence:</p>
+<pre class="spl"><code>| eval severity=case(criticality=&quot;critical&quot;, &quot;high&quot;, account_type=&quot;administrator&quot;, &quot;high&quot;, criticality=&quot;high&quot;, &quot;medium&quot;, criticality=&quot;unknown&quot;, &quot;medium&quot;, criticality=&quot;medium&quot;, &quot;low&quot;, criticality=&quot;low&quot;, &quot;low&quot;, true(), &quot;medium&quot;)</code></pre>
+<p>Three rules keep severity honest:</p>
+<ul>
+<li><strong>Write the rule in the documentation</strong>, as a short
+table, so that an analyst can see why an alert is "high".</li>
+<li><strong>Base it on context, not on fear.</strong> Severity should go
+up for the things the bank has agreed are most important (critical
+assets, privileged accounts), not because the behaviour sounds
+alarming.</li>
+<li><strong>Give it a default.</strong> Splunk's reference states: "The
+function defaults to NULL if none of the <code>&lt;condition&gt;</code>
+arguments are true." An alert with no severity can drop out of queues
+and sorts, so end every <code>case</code> with <code>true()</code>, a
+function that returns TRUE, followed by the default value, as Splunk's
+own example does. In the example, the four agreed criticality values
+(critical, high, medium, low) and "unknown" each have a condition, and
+<code>true(), "medium"</code> catches anything else, such as a value
+someone mistyped in the table.</li>
+</ul>
+<p>Sigma has a fixed <code>level</code> field
+(<code>informational</code>, <code>low</code>, <code>medium</code>,
+<code>high</code>, <code>critical</code>), which is the starting
+severity of the rule. Search-time severity rules sit on top of that in
+the SIEM.</p>
+<h2 id="5-technique-tags">5. Technique tags</h2>
+<p>A <strong>technique tag</strong> is a field or label on a detection
+or alert that names the ATT&amp;CK technique it detects, such as
+T1110.003 for password spraying. In SPL it is usually a fixed field
+added with <code>eval</code>:</p>
+<pre class="spl"><code>| eval mitre_technique=&quot;T1078.002&quot;, mitre_tactic=&quot;initial-access&quot;</code></pre>
+<p>In Sigma it goes in <code>tags</code>, in the specification's
+<code>attack</code> namespace: technique identifiers are written as
+<code>attack.t1110.003</code> and tactics as names such as
+<code>attack.credential-access</code>.</p>
+<p>Tags are used three ways: by the analyst, to recognise the kind of
+activity and find the right playbook; by the detection engineer, to
+build the coverage map that Session 02 introduced; and by the risk-based
+alerting that Session 09 teaches, where alerts on the same entity are
+combined across techniques. Each use only works if the tag is accurate.
+Tag the technique the logic actually detects, not the one you hope it
+detects. A detection of administrative tools started by non-IT users
+suggests remote services use but does not prove it; if in doubt, tag the
+narrower technique and say why in the documentation.</p>
+<h2 id="worked-detection">Worked detection</h2>
+<h3 id="requirement">Requirement</h3>
+<p>Notice any logon attempt, successful or not, by an account that the
+bank's HR leavers list records as having left. A leaver's account should
+be disabled on their last day; an attempt to use it means the account
+was not disabled, or someone still has the password, or a device
+somewhere is still configured with it. The alert must say who the
+account belonged to, when they left, what system was targeted and how
+critical it is. ATT&amp;CK v20.1 lists misuse of an existing domain
+account under T1078.002 Domain Accounts.</p>
+<h3 id="data-source-and-fields">Data source and fields</h3>
+<p>Windows Security events 4624 (successful logon) and 4625 (failed
+logon) in <code>gmb-windows-security</code>. Fields:
+<code>windows_event_code</code>, <code>TargetUserName</code>,
+<code>host</code>, <code>IpAddress</code>, <code>timestamp_utc</code>.
+Context from the <code>gmb_identities</code> and <code>gmb_assets</code>
+lookups shown in section 3.</p>
+<h3 id="logic">Logic</h3>
+<p>The search keeps logon events, normalises the account and host names,
+adds the identity context and keeps only leavers, then adds the asset
+context with a default, works out the severity, tags the technique and
+summarises per account and host.</p>
+<pre class="spl"><code>index=de101 sourcetype=de101:security (windows_event_code=4624 OR windows_event_code=4625)
+| eval account=lower(TargetUserName), asset=lower(host)
+| lookup gmb_identities account OUTPUT status department left_date
+| where status=&quot;left&quot;
+| lookup gmb_assets host AS asset OUTPUT role criticality owner_team
+| eval criticality=coalesce(criticality, &quot;unknown&quot;)
+| eval outcome=if(windows_event_code=4624, &quot;success&quot;, &quot;failure&quot;)
+| eval severity=if(outcome=&quot;success&quot; OR criticality=&quot;critical&quot;, &quot;high&quot;, &quot;medium&quot;)
+| eval mitre_technique=&quot;T1078.002&quot;
+| stats count min(timestamp_utc) as first_utc max(timestamp_utc) as last_utc values(outcome) as outcomes values(IpAddress) as sources values(department) as department values(left_date) as left_date values(role) as role values(criticality) as criticality values(severity) as severity values(mitre_technique) as mitre_technique by account asset</code></pre>
+<p>The context fields go into <code>values()</code> rather than the
+<code>BY</code> clause on purpose: as Lesson S04-L03 noted, the
+<code>stats</code> page does not say what happens to events missing a
+<code>BY</code> field, and the context fields are exactly the ones that
+may be empty.</p>
+<p>Applied to the course files with the identity table above (worked out
+from the CSV, not run in Splunk), the logic selects one row: two failed
+logons for <code>teller.dxb07</code> on <code>GMB-FS01</code>, from one
+workstation address, 15 seconds apart at 05:02 UTC, which is 09:02 at
+the branch. With <code>gmb-fs01</code> rated "high" and no success, the
+severity is "medium". The likely story, which the analyst confirms, is a
+shared branch PC that still has the leaver's account saved for a mapped
+drive. The finding is still worth the alert: it shows that a leaver's
+credentials are stored on a shared device.</p>
+<h3 id="sigma-rule">Sigma rule</h3>
+<p>Sigma has no lookup command. Its placeholder mechanism stands in for
+a list that would be filled in when the rule is converted: the
+specification leaves the replacement of a placeholder written with the
+<code>expand</code> modifier to the conversion tool's processing
+pipeline, and says a tool that cannot handle a placeholder "must reject
+the rule". No pipeline for <code>%leaver_accounts%</code> exists in this
+course, and the rule has not been converted. The asset context and the
+severity rule stay in the SIEM.</p>
+<pre class="yaml"><code>title: Logon attempt by a leaver account
+id: 4e8b2d17-6a39-4c50-9f84-1b7d3e5a2c96
+status: experimental
+description: DE 101 S04 worked detection. Successful or failed logon for an account on the HR leavers list. The leavers list is supplied at conversion time through the leaver_accounts placeholder.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4624
+            - 4625
+        TargetUserName|expand: &#39;%leaver_accounts%&#39;
+    condition: selection
+falsepositives:
+    - Devices that still hold a leaver&#39;s saved password
+tags:
+    - attack.initial-access
+    - attack.t1078.002
+level: medium</code></pre>
+<h3 id="why-each-constant">Why each constant</h3>
+<ul>
+<li><strong>"left" in the identity table.</strong> Taken from the HR
+leavers feed, which the bank treats as the authoritative record of who
+has left. The detection is only as current as the last refresh.</li>
+<li><strong>Both successes and failures.</strong> A failure shows a
+credential is stored somewhere; a success shows the account is still
+enabled. Both need action, at different urgency.</li>
+<li><strong>Severity rule.</strong> "High" for any success or any
+critical asset, because either means the account works or the target
+matters most; "medium" otherwise. Agreed with the SOC lead and recorded
+in the documentation.</li>
+</ul>
+<h3 id="blind-spots">Blind spots</h3>
+<ul>
+<li><strong>A stale leavers feed.</strong> If HR records the leaver
+late, the attempts before the update are missed.</li>
+<li><strong>Renamed or reused accounts.</strong> An account renamed
+before the person left, or a name reused for a new joiner, breaks the
+match.</li>
+<li><strong>Other authentication paths.</strong> VPN, web mail and cloud
+sign-ins are not in this source.</li>
+<li><strong>Failed lookups.</strong> If the identity table is missing or
+empty, every event's <code>status</code> is empty and the detection
+silently selects nothing; the table needs its own health check.</li>
+</ul>
+<h3 id="false-positives">False positives</h3>
+<ul>
+<li>A shared device or service still configured with a leaver's saved
+credentials, which is a real finding but not an attack.</li>
+<li>A leaver kept on for a short handover with HR's agreement but
+recorded as "left" early.</li>
+<li>Test events created by the SOC to check the detection.</li>
+</ul>
+<h2 id="case">Case</h2>
+<p>Al Noor Health, the fictional Abu Dhabi hospital group, has a
+detection named ANH-DET-044, "Remote access to the pharmacy system". It
+alerts on any successful remote desktop logon to the four servers that
+run the group's pharmacy dispensing application. It enriches each alert
+with an asset lookup (server role, criticality, owning team) and an
+identity lookup (account owner, department, account type), and gives
+every alert the severity "high".</p>
+<p>Last month it raised 212 alerts. The SOC's notes show three things.
+First, 190 alerts were the pharmacy vendor's support engineers, whose
+accounts the identity lookup shows as "unknown" department and "unknown"
+type. Second, eleven alerts showed the asset role as "unknown" because
+the infrastructure team rebuilt two of the servers with new names in
+capitals, while the asset table still lists the old names in lower case.
+Third, the one alert that the SOC escalated, a logon by a ward clerk's
+account at 03:10, had to be found by an analyst reading every alert,
+because it looked the same as the other 211.</p>
+<ol type="1">
+<li>Explain why the vendor accounts and the rebuilt servers show
+"unknown", and say what you would change in the lookups and in the
+detection's logic to fix each problem.</li>
+<li>Propose a search-time severity rule for ANH-DET-044 that would have
+made the ward clerk's logon stand out, and state the assumption behind
+each condition in your rule.</li>
+<li>Which ATT&amp;CK technique would you tag on this detection, and what
+would make the tag misleading?</li>
+</ol>
+<h2 id="knowledge-check">Knowledge check</h2>
+<ol type="1">
+<li>A detection runs
+<code>| lookup gmb_assets host OUTPUT criticality</code> without
+changing the event's <code>host</code> field, and every alert shows an
+empty criticality. The table has rows for every server. What is the
+likely cause and the fix?</li>
+</ol>
+<p>Answer: The events record host names in capitals and the table stores
+them in lower case, and CSV lookups match case-sensitively by default.
+Lower the field first (<code>eval asset=lower(host)</code>) and look up
+<code>host AS asset</code>, and give the output a default with
+<code>coalesce</code> so that a missing row shows as "unknown".</p>
+<ol start="2" type="1">
+<li>Why should a severity rule built with <code>case()</code> end with
+<code>true()</code> and a default value?</li>
+</ol>
+<p>Answer: <code>case()</code> returns the value for the first condition
+that is true and, as Splunk documents, defaults to NULL if none is true.
+An alert with a NULL severity can drop out of queues or sorts that rely
+on that field. A final <code>true(), "medium"</code> (or whatever
+default the SOC agrees) gives every alert a severity.</p>
+<ol start="3" type="1">
+<li>What is the risk of tagging every authentication detection with
+T1110 Brute Force "to show coverage"?</li>
+</ol>
+<p>Answer: The coverage map then claims protection the logic does not
+give, so gaps are hidden from the people deciding what to build next,
+and analysts are pointed to the wrong playbook. Tag the technique the
+logic actually detects.</p>
+<h2 id="key-terms">Key terms</h2>
+<ul>
+<li><strong>Asset lookup</strong> — A lookup keyed on a host name or
+address that adds what the system is, who owns it and how critical it
+is.</li>
+<li><strong>Context</strong> — The information added to an alert, beyond
+the matching events, that an analyst needs to judge it, such as who owns
+the account and how critical the system is.</li>
+<li><strong>CSV lookup</strong> — A Splunk lookup whose table is an
+uploaded CSV file, used through a lookup definition.</li>
+<li><strong>Enrichment</strong> — Adding context to an alert, either
+when the detection runs or afterwards.</li>
+<li><strong>Identity lookup</strong> — A lookup keyed on an account name
+that adds who the account belongs to, what kind of account it is and
+whether it is still active.</li>
+<li><strong>Lookup</strong> — A table that Splunk matches against fields
+in events at search time, adding the table's other columns to each
+matching event.</li>
+<li><strong>Severity</strong> — The urgency a detection assigns to an
+alert, which decides how quickly and by whom it is handled.</li>
+<li><strong>Technique tag</strong> — A field or label on a detection or
+alert that names the ATT&amp;CK technique it detects.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Put into the alert what the analyst would otherwise look up in the
+first five minutes: owner, account type, status, asset role,
+criticality, severity and technique.</li>
+<li>CSV lookups match case-sensitively by default: store keys in lower
+case and lower event fields before looking them up. Give every output
+field an explicit default.</li>
+<li>Asset and identity tables are data sources: give each a source, a
+refresh, an owner and a health check.</li>
+<li>Work severity out by a written rule from agreed context, and tag the
+technique the logic actually detects.</li>
+<li><strong>Practical takeaway:</strong> for each detection, list the
+triage questions, map each to a lookup, a severity rule or a tag, and
+record the table owners in the documentation.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><em>lookup</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/lookup">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/lookup</a></li>
+<li><em>Define a CSV lookup in Splunk Web</em>, Splunk Enterprise 10.9
+Knowledge Management Manual, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-lookups-in-splunk-web/define-a-csv-lookup-in-splunk-web">https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.9/use-lookups-in-splunk-web/define-a-csv-lookup-in-splunk-web</a></li>
+<li><em>inputlookup</em> command, Splunk Enterprise 10.9 SPL Search
+Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/inputlookup">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/search-commands/inputlookup</a></li>
+<li><em>Comparison and Conditional functions</em>, Splunk Enterprise
+10.9 SPL Search Reference, Splunk: <a
+href="https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/comparison-and-conditional-functions">https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.9/evaluation-functions/comparison-and-conditional-functions</a></li>
+<li><em>Sigma rules specification</em> (placeholders), v2.1.0 (2025),
+SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md</a></li>
+<li><em>Sigma tags appendix</em>, v2.1.0 (2025), SigmaHQ: <a
+href="https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-tags.md">https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-tags.md</a></li>
+<li><em>Valid Accounts</em> (T1078), MITRE ATT&amp;CK v20.1, The MITRE
+Corporation: <a
+href="https://attack.mitre.org/techniques/T1078/">https://attack.mitre.org/techniques/T1078/</a></li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-L03.html">← S04-L03 — Logic errors that make detections miss or flood</a><a href="S04-L05.html">S04-L05 — Readable logic and stated assumptions →</a></nav></main></body></html>

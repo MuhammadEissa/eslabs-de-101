@@ -6,11 +6,9 @@ positives, precision, recall, and what each costs the SOC</li>
 <li><strong>DE101-S08-O4</strong> Tune with evidence: scope the
 exclusion, record the reason, set a review date</li>
 </ul>
-<p>Time: about 90 to 100 minutes of work in all, of which 60 are in
-class, followed by a 10-minute debrief. In class you do Tasks 1 to 3 and
-start Task 4; you <strong>finish Tasks 4 and 5 as homework</strong>
-before Session 09. Working alone from the start, allow about 2.5 hours.
-No SIEM is needed.</p>
+<p>Time: about 2.5 hours. A good place to stop and come back is after
+Task 3. The minutes beside each task are a guide to its share of the
+work, not a limit. No SIEM is needed.</p>
 <h2 id="scenario">Scenario</h2>
 <p>Gulf Meridian Bank is a fictional UAE bank. One of its inherited
 detections is <strong>GMB-DET-045, Scheduled task tool used
@@ -227,32 +225,31 @@ it up.</li>
 </ul>
 <h2 id="tasks">Tasks</h2>
 <ol type="1">
-<li><strong>Measure the detection as recorded</strong> (9 minutes, in
-class). Using the dispositions as they stand, give the number of alerts,
-true positives and false positives, the precision, the alert volume and
-the analyst time.</li>
-<li><strong>Review the record</strong> (17 minutes, in class). Match the
+<li><strong>Measure the detection as recorded</strong> (about 9
+minutes). Using the dispositions as they stand, give the number of
+alerts, true positives and false positives, the precision, the alert
+volume and the analyst time.</li>
+<li><strong>Review the record</strong> (about 17 minutes). Match the
 timeline to the events. List every class correction: the
 <code>alert_id</code>, the recorded label, how the alert counts as
 reviewed (true positive or false positive), and why. Give the same
 measures as reviewed. Then give the recall estimate with both counts,
 name the known instances that raised no alert by their
 <code>entry_id</code>, and say why each was missed.</li>
-<li><strong>Find the causes of the noise</strong> (14 minutes, in
-class). Sort the alerts that are not of concern into causes. For each
-cause worth acting on, give its number of alerts and how you recognise
-it. If you find a true positive inside a group, name it and do not count
-it as noise.</li>
-<li><strong>Tune the detection</strong> (20 minutes in class, about 20
-at home). In class, choose your first changes, check them against the
-true positives and write the full record for two exclusions. Finish the
-rest at home. Write your list of changes in the order you apply them.
-Check each one against the true positives before you accept it. For
-every exclusion, complete the five statements: exact conditions, scope,
-reason with evidence, blind spot, review date. Write the tuned logic in
-SPL and as a Sigma rule.</li>
-<li><strong>Measure again and defend it</strong> (about 10 minutes, at
-home). Give the same measures after tuning, on the same 30 days, and the
+<li><strong>Find the causes of the noise</strong> (about 14 minutes).
+Sort the alerts that are not of concern into causes. For each cause
+worth acting on, give its number of alerts and how you recognise it. If
+you find a true positive inside a group, name it and do not count it as
+noise.</li>
+<li><strong>Tune the detection</strong> (about 40 minutes). Choose your
+first changes, check them against the true positives and write the full
+record for two exclusions. Then do the rest. Write your list of changes
+in the order you apply them. Check each one against the true positives
+before you accept it. For every exclusion, complete the five statements:
+exact conditions, scope, reason with evidence, blind spot, review date.
+Write the tuned logic in SPL and as a Sigma rule.</li>
+<li><strong>Measure again and defend it</strong> (about 10 minutes).
+Give the same measures after tuning, on the same 30 days, and the
 <code>alert_id</code> of every true positive kept. Say what happened to
 the recall estimate and why. Then name one broad exclusion that you
 considered and rejected, how many alerts it would remove, and which true

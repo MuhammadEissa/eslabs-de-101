@@ -9,7 +9,7 @@ By the end of this lab you will be able to:
 - **DE101-S04-O4** Add context at search time: asset and identity lookups, severity, technique tags.
 - **DE101-S04-O5** Write logic another analyst can read, with a stated assumption for every constant.
 
-Time: about 60 minutes of work in class, followed by a 10-minute debrief, or about 2 hours on your own. No SIEM is needed.
+Time: about 2 hours. No SIEM is needed.
 
 ## Scenario
 

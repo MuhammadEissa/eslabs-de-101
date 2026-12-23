@@ -8,7 +8,7 @@ By the end of this lab you will be able to:
 - **DE101-S03-O4** Check data quality: coverage across hosts, latency, missing fields, time skew, parsing errors.
 - **DE101-S03-O5** Write a logging change request that names the event, the setting, the volume cost and the detection it unlocks.
 
-Time: about 60 minutes of work in class, followed by a 10-minute debrief, or about 2 hours on your own. No SIEM is needed: the lab is done from two CSV files and a text template, with a spreadsheet or a text editor.
+Time: about 2 hours. No SIEM is needed: the lab is done from two CSV files and a text template, with a spreadsheet or a text editor.
 
 ## Scenario
 
@@ -112,7 +112,7 @@ For each requirement, give the verdict (Supported, Partly supported or Not suppo
 
 ### Task 4: note other data quality problems
 
-List any other data quality problem you find in the inventory that would matter to a detection, even if no requirement in this backlog fails because of it. For each, say which of the five checks in Lesson S03-L04 it belongs to, and give one kind of detection it would break. This task is for the class debrief; it is not part of what you submit.
+List any other data quality problem you find in the inventory that would matter to a detection, even if no requirement in this backlog fails because of it. For each, say which of the five checks in Lesson S03-L04 it belongs to, and give one kind of detection it would break. This task is for your own practice; it is not part of what you submit.
 
 ### Task 5: write two logging change requests
 

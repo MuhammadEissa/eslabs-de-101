@@ -1,4 +1,4 @@
-Lab 05 deliverable: one detection as a Sigma rule with ADS documentation, and a review of another rule
+Lab 05 deliverable: one detection as a Sigma rule with ADS documentation, and reviews of two sample rules
 
 Complete Lab 05 (see the lab lesson in this session) using the course files gmb-windows-security and gmb-sysmon, sigma-rule-template.txt, ads-template.txt and review-checklist.txt. Copy this template into your answer and fill in every part. You do not need Splunk, Git or any conversion tool. Use only the fictional bank in the scenario; do not include real employer names, detections or data. One answer holds at most 20,000 characters, counting spaces and line ends, and no attachment. Text beyond that is lost, and you may see no warning. Keep yours under 18,000.
 
@@ -10,7 +10,7 @@ Part 1. Your Sigma rule
 Part 2. Its ADS documentation
 - Paste your document with all nine sections, in this order: Goal, Categorization, Strategy Abstract, Technical Context, Blind Spots and Assumptions, False Positives, Validation, Priority, Response. Validation gives a positive test, a negative test and the count your rule selected on the course files.
 
-Part 3. Your pull-request review of another rule
-- Whose rule you reviewed (the learner's name, or Sample A or Sample B). If it was another learner's rule, paste their rule and ADS document here with line numbers. If you worked on your own, outside a class, review both samples and give Part 3 once for each.
+Part 3. Your pull-request reviews of Sample A and Sample B
+- Review both samples and give Part 3 once for each. Start each with the sample's name.
 - Your completed review-checklist.txt, as one line for each item: the item's code and PASS, FAIL or N/A, with a note for each FAIL. Do not paste the item texts or the template's instructions.
 - Your filled-in pr-review-template.txt: the branch name the change should come from (by the naming rule in Lesson S05-L03); one comment per finding, with the file and line number, must fix or suggestion, and the checklist item; the count you found for item L4 and whether it fits the rule's Goal; the decision (approve or request changes) and the change the author should make first; and the commit message the author should use for the fix.

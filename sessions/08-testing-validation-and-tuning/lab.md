@@ -7,7 +7,7 @@ By the end of this lab you will be able to:
 - **DE101-S08-O3** Measure quality: true and false positives, precision, recall, and what each costs the SOC
 - **DE101-S08-O4** Tune with evidence: scope the exclusion, record the reason, set a review date
 
-Time: about 90 to 100 minutes of work in all, of which 60 are in class, followed by a 10-minute debrief. In class you do Tasks 1 to 3 and start Task 4; you **finish Tasks 4 and 5 as homework** before Session 09. Working alone from the start, allow about 2.5 hours. No SIEM is needed.
+Time: about 2.5 hours. A good place to stop and come back is after Task 3. The minutes beside each task are a guide to its share of the work, not a limit. No SIEM is needed.
 
 ## Scenario
 
@@ -76,11 +76,11 @@ Rana Saleh, the bank's detection engineer, does not want to retire it on a feeli
 
 ## Tasks
 
-1. **Measure the detection as recorded** (9 minutes, in class). Using the dispositions as they stand, give the number of alerts, true positives and false positives, the precision, the alert volume and the analyst time.
-2. **Review the record** (17 minutes, in class). Match the timeline to the events. List every class correction: the `alert_id`, the recorded label, how the alert counts as reviewed (true positive or false positive), and why. Give the same measures as reviewed. Then give the recall estimate with both counts, name the known instances that raised no alert by their `entry_id`, and say why each was missed.
-3. **Find the causes of the noise** (14 minutes, in class). Sort the alerts that are not of concern into causes. For each cause worth acting on, give its number of alerts and how you recognise it. If you find a true positive inside a group, name it and do not count it as noise.
-4. **Tune the detection** (20 minutes in class, about 20 at home). In class, choose your first changes, check them against the true positives and write the full record for two exclusions. Finish the rest at home. Write your list of changes in the order you apply them. Check each one against the true positives before you accept it. For every exclusion, complete the five statements: exact conditions, scope, reason with evidence, blind spot, review date. Write the tuned logic in SPL and as a Sigma rule.
-5. **Measure again and defend it** (about 10 minutes, at home). Give the same measures after tuning, on the same 30 days, and the `alert_id` of every true positive kept. Say what happened to the recall estimate and why. Then name one broad exclusion that you considered and rejected, how many alerts it would remove, and which true positives it would lose.
+1. **Measure the detection as recorded** (about 9 minutes). Using the dispositions as they stand, give the number of alerts, true positives and false positives, the precision, the alert volume and the analyst time.
+2. **Review the record** (about 17 minutes). Match the timeline to the events. List every class correction: the `alert_id`, the recorded label, how the alert counts as reviewed (true positive or false positive), and why. Give the same measures as reviewed. Then give the recall estimate with both counts, name the known instances that raised no alert by their `entry_id`, and say why each was missed.
+3. **Find the causes of the noise** (about 14 minutes). Sort the alerts that are not of concern into causes. For each cause worth acting on, give its number of alerts and how you recognise it. If you find a true positive inside a group, name it and do not count it as noise.
+4. **Tune the detection** (about 40 minutes). Choose your first changes, check them against the true positives and write the full record for two exclusions. Then do the rest. Write your list of changes in the order you apply them. Check each one against the true positives before you accept it. For every exclusion, complete the five statements: exact conditions, scope, reason with evidence, blind spot, review date. Write the tuned logic in SPL and as a Sigma rule.
+5. **Measure again and defend it** (about 10 minutes). Give the same measures after tuning, on the same 30 days, and the `alert_id` of every true positive kept. Say what happened to the recall estimate and why. Then name one broad exclusion that you considered and rejected, how many alerts it would remove, and which true positives it would lose.
 
 There is more than one good tuning. Yours is judged on the evidence, on the scope of each exclusion and on whether every true positive survives, not on reaching a particular number. Stop when another exclusion would cost more than it saves, and say why you stopped there.
 

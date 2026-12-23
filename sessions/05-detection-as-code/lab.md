@@ -8,7 +8,7 @@ By the end of this lab you will be able to:
 - **DE101-S05-O2** Document a detection using a structured format (goal, categorisation, strategy, technical context, blind spots, false positives, validation, response).
 - **DE101-S05-O3** Use Git for detections: branches, pull requests, review checklists, history. This lab practises them on the files, without Git: you name the branch a change should come from, review it with the checklist, write the review as pull-request comments tied to line numbers with a decision, and write the commit message for the fix.
 
-Time: about 60 minutes of work in class, followed by a 10-minute debrief. In class you write the rule and the ADS document and start your review; you **finish the review as homework** and give it to the author before Session 06. On your own, allow about 3 hours, because you review both samples (Task 6). No SIEM, no Git and no software beyond a text editor and a spreadsheet is needed.
+Time: about 3 hours. You write the rule and the ADS document, then review both sample rules (Task 6). No SIEM, no Git and no software beyond a text editor and a spreadsheet is needed.
 
 ## Scenario
 
@@ -26,7 +26,7 @@ You are one of the bank's detection engineers. You will take **one** of the two 
 - `ads-template.txt`: the nine ADS section headings, in Palantir's names and order, with this course's prompts.
 - `review-checklist.txt`: the bank's review checklist, in five parts, and the two decisions.
 - `pr-review-template.txt`: the template for your pull-request review.
-- `sample-a-rule.txt`, `sample-a-ads.txt`, `sample-b-rule.txt`, `sample-b-ads.txt`: two rules with their ADS documents, submitted for review by the bank's team, for learners who review a sample instead of a peer's rule (Task 6).
+- `sample-a-rule.txt`, `sample-a-ads.txt`, `sample-b-rule.txt`, `sample-b-ads.txt`: two rules with their ADS documents, submitted for review by the bank's team, for you to review (Task 6).
 
 The CSV and JSON lines files of a set hold the same events with the same `event_id` values; use whichever suits your tool. They are the same files as in Session 04.
 
@@ -60,18 +60,18 @@ Session 04's third detection, a successful logon after repeated failures, is not
 
 ### Part A: write and document the rule
 
-1. **Choose** Choice 1 or Choice 2 and write its name at the top of your submission. In a class, try to make sure both choices are taken, so that reviewers see a detection they did not write.
+1. **Choose** Choice 1 or Choice 2 and write its name at the top of your submission.
 2. **Write the Sigma rule** from `sigma-rule-template.txt`. It must implement the bank's rule exactly as stated above and meet the metadata policy. If any part of the bank's rule cannot be expressed exactly, or depends on how a converter or backend treats it (for example a regular expression, or quote handling at the start of a value), say so in the `description`.
 3. **Check the rule against the specification** yourself, using Part F of `review-checklist.txt`. Fix what fails.
 4. **Check the rule against the data** with the method above: apply its selections and filters to the right course file and count the events it selects. Then read the events it removed that come closest to matching, and confirm each is removed for the reason the bank's rule gives. Write down the count.
 5. **Write the ADS document** from `ads-template.txt`: all nine sections, Goal, Categorization, Strategy Abstract, Technical Context, Blind Spots and Assumptions, False Positives, Validation, Priority and Response. Give an assumption for every constant in your rule. In Validation, give a positive test and a negative test that someone could repeat on a bank system, and the count your rule selected on the course files (the count only, no `event_id` values).
 
-### Part B: review another rule
+### Part B: review two rules
 
-6. **Get a rule to review.** In class, swap your rule and ADS document with another learner, preferably one who took the other choice. Review a sample instead of a peer's rule if you have no peer, or if you have not yet submitted Lab 04 (your own rule may still be reviewed by others): `sample-a-rule.txt` with `sample-a-ads.txt`, or `sample-b-rule.txt` with `sample-b-ads.txt`. If you are working on your own, outside a class, review **both** samples. Each sample's ADS document states its goal; check the rule against the course file that goal needs.
+6. **Open the rules to review.** Review **both** samples: `sample-a-rule.txt` with `sample-a-ads.txt`, and `sample-b-rule.txt` with `sample-b-ads.txt`. Do Tasks 7 and 8 once for each. Each sample's ADS document states its goal; check the rule against the course file that goal needs.
 7. **Work through the checklist.** Mark every item of `review-checklist.txt` PASS, FAIL or N/A, with a note for each FAIL. For item L4, apply the reviewed rule's selections and filters, combined as its condition says, to the course file it should read; write the count you get and whether it fits the rule's Goal.
 8. **Write the pull-request review** with `pr-review-template.txt`: the branch name the change should come from, by the naming rule in Lesson S05-L03; one comment for each finding, tied to the file and line number, labelled must fix or suggestion, with its checklist item; the decision, approve or request changes; the change the author should make first; and the commit message the author should use for the fix.
-9. **Give the review to the author** (homework, before Session 06) and read the one you receive. You do not have to change your own rule for this lab, but note in one or two sentences which comment you agree with and which, if any, you would challenge.
+9. **Turn the review on your own rule.** Read your comments on the two samples again, and check whether any of them also applies to your own rule or document. Fix what you find before you submit.
 
 ## What to submit
 
@@ -81,7 +81,7 @@ Submit one answer through the practical "Lab 05 deliverable" on the platform, wi
 
 1. **Your Sigma rule**, copied from your filled-in template, with the name of the choice you took.
 2. **Its ADS documentation**, with all nine sections.
-3. **Your pull-request review** of another rule: whose rule it was (the learner's name, or Sample A or Sample B); your completed checklist as one line for each item (its code and PASS, FAIL or N/A, with a note for each FAIL; do not paste the item texts); and your filled-in `pr-review-template.txt` (branch name, line-numbered comments, the L4 count, the decision, the first change and the commit message for the fix). If you reviewed another learner's rule, paste their rule and document, with line numbers, above your review. If you worked on your own, include a review of each sample.
+3. **Your pull-request reviews** of Sample A and Sample B, one after the other. For each: its name; your completed checklist as one line for each item (its code and PASS, FAIL or N/A, with a note for each FAIL; do not paste the item texts); and your filled-in `pr-review-template.txt` (branch name, line-numbered comments, the L4 count, the decision, the first change and the commit message for the fix).
 
 Nothing in the submission depends on Splunk, Git or any conversion tool.
 

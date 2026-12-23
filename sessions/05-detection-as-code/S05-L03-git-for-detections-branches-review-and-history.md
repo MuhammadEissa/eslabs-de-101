@@ -197,7 +197,7 @@ The whole workflow for one change, as the bank runs it:
 9. The release is tagged, deployed to the trial, and monitored.
 10. If it goes wrong, revert the commit and redeploy the previous version.
 
-Steps 1, 6 and 7 are what the lab practises. You will write a rule and its ADS document, then review another rule and document as a pull-request review: the branch name the change should come from, comments tied to line numbers, a decision, and the commit message the author should use for the fix, all on the files, without Git.
+Steps 1, 6 and 7 are what the lab practises. You will write a rule and its ADS document, then review two sample rules with their documents, each as a pull-request review: the branch name the change should come from, comments tied to line numbers, a decision, and the commit message the author should use for the fix, all on the files, without Git.
 
 ## Knowledge check
 

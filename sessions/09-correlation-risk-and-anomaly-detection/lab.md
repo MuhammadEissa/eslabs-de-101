@@ -8,7 +8,7 @@ By the end of this lab you will be able to:
 - **DE101-S09-O2** Explain risk-based alerting: attribute risk to entities, alert on accumulated risk, and what that changes for analysts.
 - **DE101-S09-O5** Hand over an alert an analyst can act on: enrichment, context, and a triage runbook.
 
-Time: 60 minutes in class, followed by a 10-minute debrief. In class you do Tasks 1 to 3 and plan the runbook; **you finish the runbook (Task 4) at home** before you submit. If you do the whole lab on your own, allow about 2.5 hours. No SIEM is needed.
+Time: about 2.5 hours. A good place to stop and come back is after Task 3, before you write the runbook (Task 4). No SIEM is needed.
 
 ## Scenario
 
@@ -121,7 +121,7 @@ Then explain in three or four sentences what the count rule measures, what the r
 
 ### Task 4: write the runbook
 
-In class, fill in the first steps and the decisions. Finish the rest at home.
+Fill in the first steps and the decisions first. Then write the rest.
 
 Write the triage runbook for your **risk detection**, using `runbook-template.txt`. It is not a runbook for the four separate detections. Aim for 600 to 900 words. It must contain:
 

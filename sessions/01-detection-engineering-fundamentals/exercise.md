@@ -8,7 +8,7 @@ By the end of this exercise you will be able to:
 - **DE101-S01-O3** Use the Pyramid of Pain to compare indicator-based and behaviour-based detections.
 - **DE101-S01-O5** Describe the properties of a good detection: accurate, resilient, explainable, actionable, affordable to run.
 
-Time: about 53 minutes in class (about 43 minutes of work and 10 minutes of discussion), or about 1 hour on your own.
+Time: about 1 hour.
 
 ## Scenario
 
@@ -61,7 +61,7 @@ Submit everything as text in the **Exercise 01 deliverable** practical, using th
 - its blind spots;
 - its rank, with a one-sentence reason.
 
-Tasks 3, 6 and 8 inform your critique and the class discussion; include their conclusions in your goal, blind spots and rank reasons where they are relevant. Use only the fictional bank in the scenario; do not include real employer names, detections or data.
+Tasks 3, 6 and 8 inform your critique; include their conclusions in your goal, blind spots and rank reasons where they are relevant. Use only the fictional bank in the scenario; do not include real employer names, detections or data.
 
 ## References
 

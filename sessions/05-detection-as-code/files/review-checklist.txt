@@ -7,7 +7,7 @@ author should change. Then write your pull-request review with pr-review-templat
 The items are this course's checklist, based on the Sigma specification v2.1.0, Palantir's ADS framework
 and Lessons S05-L01 to S05-L05. Its five parts are the five parts of the bank's checklist in Lesson S05-L03.
 
-Reviewer: <your name>          Author of the rule: <name, or "Sample A" / "Sample B">
+Reviewer: <your name>          Author of the rule: <"Sample A" or "Sample B">
 Rule reviewed: <file name>      Date: <YYYY-MM-DD>
 
 Part F. Rule format (Sigma specification and the bank's metadata policy)

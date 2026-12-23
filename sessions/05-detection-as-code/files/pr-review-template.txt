@@ -5,7 +5,7 @@ Write your review of another rule and its ADS document as you would on a pull re
 repository, gmb-detections (Lesson S05-L03). No Git or platform is needed: line numbers are the line
 numbers of the files as you were given them, counting the first line of each file as line 1.
 
-Reviewer: <your name>          Author: <the learner's name, or "Sample A" / "Sample B">
+Reviewer: <your name>          Author: <"Sample A" or "Sample B">
 Files reviewed: <rule file name> and <ADS document file name>
 
 1. Branch

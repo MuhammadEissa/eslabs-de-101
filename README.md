@@ -4,7 +4,7 @@ Go from triaging alerts to building the detections behind them: requirements, te
 
 **[Open the course page](https://muhammadeissa.github.io/eslabs-de-101/)** · **[Student handbook (PDF)](handbook/DE101-Student-Handbook.pdf)** · **[Course on ESLabs Academy](https://eslabs.academy/courses/de-101)**
 
-> **Format:** This course is delivered as recorded sessions. Where a lesson or the handbook mentions a "live session" or a "cohort", follow the recorded session instead.
+> **Format:** This course is on demand: ten recorded sessions that you study at your own pace. There are no live classes and no fixed dates.
 
 ## Sessions
 

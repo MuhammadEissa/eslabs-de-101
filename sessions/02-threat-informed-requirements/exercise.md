@@ -11,7 +11,7 @@ By the end of this exercise you will be able to:
 
 You will also use what Lesson S02-L01 taught about MITRE ATT&CK to map each behaviour.
 
-Time: about 60 minutes in class (50 minutes of work and 10 minutes of discussion), or about 2 hours on your own. If you do not finish all ten requirements in class, finish them before you submit.
+Time: about 2 hours. You can stop and come back; finish all ten requirements before you submit.
 
 ## Scenario
 
@@ -35,7 +35,7 @@ You are the detection engineer writing that backlog. You do not have access to t
 - **Requirements:** write each one with the four parts in Lesson S02-L03. Use the asset group names and counts from the profile for scope, and its `data_in_siem` and `data_not_in_siem` columns for the data line.
 - **Scoring:** use the course's scheme from Lesson S02-L04, exactly as taught: threat relevance, impact, data availability and effort, each from 1 to 3 using the anchors in that lesson; priority score = 2 × threat relevance + 2 × impact + data availability + effort; bands P1 (15 to 18), P2 (11 to 14), P3 (6 to 10); ties broken by the higher sum of relevance and impact, then by the higher data availability. Where two requirements are still tied after both rules, put them in any order; you do not need to give a reason. Use the bank's own `criticality` ratings for impact.
 - **Existing coverage:** before you score, check the `existing_detections` column with the questions from Lesson S02-L05: would that detection notice your requirement's behaviour, across your scope, with the data the profile shows?
-- **ATT&CK:** map each behaviour to MITRE ATT&CK v20.1 on attack.mitre.org, and record the technique in the template's working-note column. The mapping helps you check for duplicates and is used in the class discussion; it is marked only where it appears in your coverage map rows.
+- **ATT&CK:** map each behaviour to MITRE ATT&CK v20.1 on attack.mitre.org, and record the technique in the template's working-note column. The mapping helps you check for duplicates; it is marked only where it appears in your coverage map rows.
 
 ## Tasks
 
@@ -46,7 +46,7 @@ You are the detection engineer writing that backlog. You do not have access to t
 5. For each requirement, check any existing detection the asset profile lists for its scope, and decide whether it would really detect the behaviour. Write the conclusion in the `existing_coverage` column.
 6. Score each requirement on the four factors, with a reason for each value that cites the report paragraph or the asset profile row it relies on. Calculate the priority score and band.
 7. Put the ten requirements in priority order, applying the tie-break rule, and number them REQ-01 (highest) to REQ-10.
-8. List the requirements in your backlog that depend on data the bank does not collect today. You will need this list for the class discussion, and Session 03 returns to it.
+8. List the requirements in your backlog that depend on data the bank does not collect today. Keep this list: Session 03 returns to it.
 9. For each requirement whose scope includes an asset group with a detection in the `existing_detections` column, write one coverage map row in `gmb-coverage-map-template.csv`: the ATT&CK technique with the ATT&CK version, the scope, the existing detection, the data in scope as a count from the profile, the last test (write "none recorded" if the profile records none), the coverage level from 0 to 3 for your requirement's behaviour on the course's scale from Lesson S02-L05, and the gap and action. Use the `procedures_covered` column to work out the level.
 10. Karim can fund five new builds this quarter. In two or three sentences, say which five of your ten you would fund and what risk the bank carries by deferring the other five.
 
@@ -69,7 +69,7 @@ and also:
 - a coverage map row for each requirement whose scope has an existing detection in the profile (task 9);
 - the funding line: which five you would fund this quarter and the risk carried by deferring the rest (task 10).
 
-The reason for the score should give the value of each of the four factors and what in the reports or the asset profile supports it. Your conclusion about any existing detection goes in its coverage map row. Tasks 1 to 3 and 8 inform your backlog and the class discussion; you do not submit them separately. Use only the fictional bank in the scenario; do not include real employer names, detections or data.
+The reason for the score should give the value of each of the four factors and what in the reports or the asset profile supports it. Your conclusion about any existing detection goes in its coverage map row. Tasks 1 to 3 and 8 inform your backlog; you do not submit them separately. Use only the fictional bank in the scenario; do not include real employer names, detections or data.
 
 ## References
 

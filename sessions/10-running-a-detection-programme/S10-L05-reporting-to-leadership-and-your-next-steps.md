@@ -153,7 +153,7 @@ If you report regularly, keep the format. A leader who has read the same five pa
 
 ### The capstone
 
-The capstone puts the whole course into one pack for Al Noor Health: a prioritised backlog, an audit of the data, five detections that you document and test, a tuning record, a coverage map and a one-page leadership report. The brief is in this session's lab. It is a **take-home assessment**. In class you get the briefing, start the data audit and the backlog, and can ask questions in a clinic. You finish at home, and the pack is due two weeks after the session. Expect about eight hours in all: two in class and about six at home. That is an estimate. Nobody has timed it yet.
+The capstone puts the whole course into one pack for Al Noor Health: a prioritised backlog, an audit of the data, five detections that you document and test, a tuning record, a coverage map and a one-page leadership report. The brief is in this session's lab. It is a **take-home assessment**. You do it on your own, at your own pace. There is no fixed deadline, and two weeks is a sensible target. Expect about eight hours in all. That is an estimate. Nobody has timed it yet.
 
 Your instructor marks it on a published rubric, and 70 out of 100 passes. No AI grades it. Three things are worth knowing now. The pack is one answer of limited length, so it is written in short records, with one full ADS document. You choose the five behaviours, and any sensible choice can earn full marks. And an honest "we cannot detect this, because this record does not exist" earns the marks for that line, while a detection claimed over missing data does not. That is the subject of this lesson, applied to you.
 

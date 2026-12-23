@@ -9,7 +9,7 @@ By the end of this lab you will be able to:
 - **DE101-S06-O3** Detect credential access and lateral movement from Windows authentication events, including Kerberos abuse patterns.
 - **DE101-S06-O5** Choose the most resilient observable for a technique, not the easiest one.
 
-Time: about 60 minutes of work in class, followed by a 10-minute debrief, or about 2 to 2.5 hours on your own. No SIEM is needed.
+Time: about 2 to 2.5 hours. No SIEM is needed.
 
 ## Scenario
 

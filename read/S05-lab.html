@@ -13,12 +13,9 @@ review it with the checklist, write the review as pull-request comments
 tied to line numbers with a decision, and write the commit message for
 the fix.</li>
 </ul>
-<p>Time: about 60 minutes of work in class, followed by a 10-minute
-debrief. In class you write the rule and the ADS document and start your
-review; you <strong>finish the review as homework</strong> and give it
-to the author before Session 06. On your own, allow about 3 hours,
-because you review both samples (Task 6). No SIEM, no Git and no
-software beyond a text editor and a spreadsheet is needed.</p>
+<p>Time: about 3 hours. You write the rule and the ADS document, then
+review both sample rules (Task 6). No SIEM, no Git and no software
+beyond a text editor and a spreadsheet is needed.</p>
 <h2 id="scenario">Scenario</h2>
 <p>Gulf Meridian Bank is a fictional UAE bank. Its SOC lead, Karim
 Nassar, has decided that every detection the team runs will move into
@@ -56,7 +53,7 @@ pull-request review.</li>
 <li><code>sample-a-rule.txt</code>, <code>sample-a-ads.txt</code>,
 <code>sample-b-rule.txt</code>, <code>sample-b-ads.txt</code>: two rules
 with their ADS documents, submitted for review by the bank's team, for
-learners who review a sample instead of a peer's rule (Task 6).</li>
+you to review (Task 6).</li>
 </ul>
 <p>The CSV and JSON lines files of a set hold the same events with the
 same <code>event_id</code> values; use whichever suits your tool. They
@@ -162,8 +159,7 @@ logsource and detection only.</p>
 the rule</h3>
 <ol type="1">
 <li><strong>Choose</strong> Choice 1 or Choice 2 and write its name at
-the top of your submission. In a class, try to make sure both choices
-are taken, so that reviewers see a detection they did not write.</li>
+the top of your submission.</li>
 <li><strong>Write the Sigma rule</strong> from
 <code>sigma-rule-template.txt</code>. It must implement the bank's rule
 exactly as stated above and meet the metadata policy. If any part of the
@@ -187,18 +183,14 @@ negative test that someone could repeat on a bank system, and the count
 your rule selected on the course files (the count only, no
 <code>event_id</code> values).</li>
 </ol>
-<h3 id="part-b-review-another-rule">Part B: review another rule</h3>
+<h3 id="part-b-review-two-rules">Part B: review two rules</h3>
 <ol start="6" type="1">
-<li><strong>Get a rule to review.</strong> In class, swap your rule and
-ADS document with another learner, preferably one who took the other
-choice. Review a sample instead of a peer's rule if you have no peer, or
-if you have not yet submitted Lab 04 (your own rule may still be
-reviewed by others): <code>sample-a-rule.txt</code> with
-<code>sample-a-ads.txt</code>, or <code>sample-b-rule.txt</code> with
-<code>sample-b-ads.txt</code>. If you are working on your own, outside a
-class, review <strong>both</strong> samples. Each sample's ADS document
-states its goal; check the rule against the course file that goal
-needs.</li>
+<li><strong>Open the rules to review.</strong> Review
+<strong>both</strong> samples: <code>sample-a-rule.txt</code> with
+<code>sample-a-ads.txt</code>, and <code>sample-b-rule.txt</code> with
+<code>sample-b-ads.txt</code>. Do Tasks 7 and 8 once for each. Each
+sample's ADS document states its goal; check the rule against the course
+file that goal needs.</li>
 <li><strong>Work through the checklist.</strong> Mark every item of
 <code>review-checklist.txt</code> PASS, FAIL or N/A, with a note for
 each FAIL. For item L4, apply the reviewed rule's selections and
@@ -211,10 +203,10 @@ finding, tied to the file and line number, labelled must fix or
 suggestion, with its checklist item; the decision, approve or request
 changes; the change the author should make first; and the commit message
 the author should use for the fix.</li>
-<li><strong>Give the review to the author</strong> (homework, before
-Session 06) and read the one you receive. You do not have to change your
-own rule for this lab, but note in one or two sentences which comment
-you agree with and which, if any, you would challenge.</li>
+<li><strong>Turn the review on your own rule.</strong> Read your
+comments on the two samples again, and check whether any of them also
+applies to your own rule or document. Fix what you find before you
+submit.</li>
 </ol>
 <h2 id="what-to-submit">What to submit</h2>
 <p><strong>The limit.</strong> One answer holds at most 20,000
@@ -227,15 +219,13 @@ platform, with three parts:</p>
 <li><strong>Your Sigma rule</strong>, copied from your filled-in
 template, with the name of the choice you took.</li>
 <li><strong>Its ADS documentation</strong>, with all nine sections.</li>
-<li><strong>Your pull-request review</strong> of another rule: whose
-rule it was (the learner's name, or Sample A or Sample B); your
-completed checklist as one line for each item (its code and PASS, FAIL
-or N/A, with a note for each FAIL; do not paste the item texts); and
-your filled-in <code>pr-review-template.txt</code> (branch name,
-line-numbered comments, the L4 count, the decision, the first change and
-the commit message for the fix). If you reviewed another learner's rule,
-paste their rule and document, with line numbers, above your review. If
-you worked on your own, include a review of each sample.</li>
+<li><strong>Your pull-request reviews</strong> of Sample A and Sample B,
+one after the other. For each: its name; your completed checklist as one
+line for each item (its code and PASS, FAIL or N/A, with a note for each
+FAIL; do not paste the item texts); and your filled-in
+<code>pr-review-template.txt</code> (branch name, line-numbered
+comments, the L4 count, the decision, the first change and the commit
+message for the fix).</li>
 </ol>
 <p>Nothing in the submission depends on Splunk, Git or any conversion
 tool.</p>

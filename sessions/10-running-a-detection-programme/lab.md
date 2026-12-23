@@ -9,9 +9,9 @@ By the end of this capstone you will be able to:
 
 The capstone also uses the main skills of Sessions 02 to 09: requirements and priorities, the data audit, detection logic in SPL and Sigma, documentation, testing, tuning and correlation.
 
-**This is a take-home assessment.** Two hours in class cover the briefing, a start on the data audit and the backlog together, and a clinic where you can ask questions. You finish the pack at home. **It is due two weeks after the session.**
+**This is a take-home assessment.** You do it on your own, at your own pace. **There is no fixed deadline; two weeks is a sensible target.** If the brief is unclear, ask your instructor.
 
-The whole pack is about **eight hours of work: two in class and about six at home**, over the two weeks. That is an estimate: nobody has timed it. It assumes a spreadsheet and no scripts, and it uses the times that earlier sessions give for the same kind of work where they give one. As a guide:
+The whole pack is about **eight hours of work**. That is an estimate: nobody has timed it. It assumes a spreadsheet and no scripts, and it uses the times that earlier sessions give for the same kind of work where they give one. As a guide:
 
 | Work | Minutes | Where the figure comes from |
 |---|---|---|
@@ -120,7 +120,7 @@ For each behaviour on the backlog, find the log source in the inventory. Is the 
 
 Then write **one logging change request** for the gap that matters most to your backlog. If the audit changes a data availability score, change it in Task 1.
 
-In class, start Tasks 1 and 2 together. The first one tells you what to look for in the inventory, and the second corrects your scores.
+Start Tasks 1 and 2 together. The first one tells you what to look for in the inventory, and the second corrects your scores.
 
 ### Task 3: five detections
 

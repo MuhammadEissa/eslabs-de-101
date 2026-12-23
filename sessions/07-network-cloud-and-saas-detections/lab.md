@@ -8,7 +8,7 @@ By the end of this lab you will be able to:
 - **DE101-S07-O2** Read cloud audit logs (AWS CloudTrail, Azure activity and sign-in logs) and detect privilege changes, key creation and logging tampering.
 - **DE101-S07-O4** Handle the scale problem: high-volume sources, sampling, summary indexing.
 
-Time: about 60 minutes of work in class, followed by a 10-minute debrief, or about 2.5 hours on your own. No SIEM is needed.
+Time: about 2.5 hours. No SIEM is needed.
 
 ## Scenario
 

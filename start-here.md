@@ -142,5 +142,5 @@ The certificate records that you completed this course. It is not a professional
 
 ## Getting help
 
-- **On a lesson or a lab.** Ask under **Lesson questions** on a lesson, or use the contact details you received when your enrolment was approved. Say which session, lesson and step you are asking about. For a lab, say what you expected to find and what you found, but do not post counts, event ids or your answer: other learners may not have submitted yet.
+- **On a lesson or a lab.** Ask under **Lesson questions** on a lesson, or use **Message your instructor** at the top of the classroom page. Say which session, lesson and step you are asking about. For a lab, say what you expected to find and what you found, but do not post counts, event ids or your answer: other learners may not have submitted yet.
 - **On your practicals.** Read the written feedback against the rubric lines. If something is unclear, ask your instructor.
